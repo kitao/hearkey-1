@@ -65,39 +65,35 @@
         <div lang="ja">
           <h2>FM-1へのインストール方法</h2>
           <p>
-            HearKey-1はFM-1のファームウェアを書き換えて使います。現在の版は実機での動作未確認です。インストーラーは配布していないため、Windowsで作成します。
+            <a href="source.zip" download
+              ><span class="name">HearKey-1</span>と<span class="name">FM-1 SDK</span
+              >をダウンロード</a
+            >（64ビット版Windows用）。FM-1のファームウェアを書き換えます。この版は実機での動作未確認です。
           </p>
           <ol>
             <li>
               <a href="https://open.m-vave.com/fm1-workbench">M-VAVEのWorkbench</a
-              >で、プロジェクト、音色、サンプルをそれぞれバックアップします。現在のファームウェアに戻すためのファイルや復旧ツールも用意してください。
+              >でプロジェクト、音色、サンプルを個別にバックアップし、今のファームウェアに戻す手段を用意します。
             </li>
             <li>
-              64ビット版Windowsに<a href="{{toolchain}}">JieLi 2.5.3</a>をインストールします。<a
-                href="source.zip"
-                download
-                ><span class="name">HearKey-1</span>と<span class="name">FM-1 SDK</span>（ZIP）</a
-              >をダウンロードして展開し、<strong>Build-Installer.cmd</strong>をダブルクリックします。初回はWASI
-              SDKもダウンロードされます。
+              <a href="{{toolchain}}">JieLi 2.5.3</a
+              >をインストールします。ZIPを展開し、<strong>Build-Installer.cmd</strong>を実行して<strong>HearKey-1.html</strong>を作成します。
             </li>
             <li>
-              ビルドに成功したら、作成された<strong>HearKey-1.html</strong>をパソコンのChromeかEdgeで開きます。データ通信対応のUSBケーブルでFM-1だけを接続し、<strong
+              作成したファイルをChromeかEdgeで開きます。FM-1をUSBで接続し、<strong
                 >Device update</strong
               >
               → <strong>Connect device</strong>を選び、MIDIへのアクセスを許可します。
             </li>
             <li>
-              機種名とバックアップを確認して、<strong>Start update</strong
-              >を押します。更新とサンプルの確認が終わるまで、電源を切ったりUSBケーブルを抜いたりしないでください。強制書き込みを求められた場合は、互換性を確認できるまで中止してください。
+              機種名とバックアップを確認し、<strong>Start update</strong
+              >を押します。サンプルの確認が終わるまで電源とUSBをつないだままにします。強制書き込みを求められたら中止してください。
             </li>
           </ol>
           <p>
-            <strong>工場出荷時に戻すには</strong>、更新画面の<strong
-              >Recovery &amp; force update</strong
-            >
-            →
-            <strong>Restore original V15</strong
-            >を選びます。音色が初期化され、プロジェクトやサンプルが消えることがあります。バックアップは別途復元が必要です。
+            <strong>復旧</strong>　<strong>Recovery &amp; force update</strong>の<strong
+              >Restore original V15</strong
+            >で工場出荷時の音色に戻ります。プロジェクトやサンプルが消えることがあります。
           </p>
         </div>
       </section>

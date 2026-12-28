@@ -134,6 +134,11 @@ footer {
   scroll-margin-top: 24px;
   overflow-wrap: anywhere;
 }
+/* Inline links need contrast with both the paragraph and the background. */
+#install a:not(:hover) {
+  color: #41926d;
+  font-weight: 700;
+}
 .name,
 #install strong {
   display: inline-block;
