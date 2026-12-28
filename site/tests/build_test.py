@@ -45,7 +45,10 @@ def check_site(site):
         assert "build/official-web/FM1-Official-Open-Source.html" in archive.read("hearkey-1/tools/Build-Web.ps1").decode()
         for name, checksum in json.loads(archive.read("hearkey-1/sdk/manifest.json"))["files"].items():
             assert hashlib.sha256(archive.read("hearkey-1/" + name)).hexdigest() == checksum
-        for name in names - {"README.md", "Build-Installer.cmd"}:
+        batch = archive.read("hearkey-1/build.bat")
+        assert batch.splitlines() == (ROOT / "build.bat").read_bytes().splitlines()
+        assert b"\n" not in batch.replace(b"\r\n", b"")
+        for name in names - {"README.md", "Build-Installer.cmd", "build.bat"}:
             assert archive.read("hearkey-1/" + name) == (ROOT / name).read_bytes()
         for name in ("LICENSE", "THIRD_PARTY"):
             assert archive.read("hearkey-1/" + name + ".md") == (site / (name + ".txt")).read_bytes()

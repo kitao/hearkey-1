@@ -98,7 +98,11 @@ def build(output):
             archive.writestr(ZipInfo("hearkey-1/README.md"), guide, compress_type=ZIP_DEFLATED)
             for name in sorted(source_files()):
                 info = ZipInfo("hearkey-1/" + name)
-                archive.writestr(info, read(name), compress_type=ZIP_DEFLATED)
+                content = read(name)
+                if name == "build.bat":
+                    # Use Windows line endings in the ZIP regardless of the Git checkout.
+                    content = content.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                archive.writestr(info, content, compress_type=ZIP_DEFLATED)
             archive.extractall(work)
         project = Path(work) / "hearkey-1"
         subprocess.run([sys.executable, "-B", "tools/build_web.py"], cwd=project, check=True)
