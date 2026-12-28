@@ -1,10 +1,11 @@
-"""Check the files served at kitao.dev/hearkey-1/ without touching a reviewed build."""
+"""Check what readers can try, install and open from the published page."""
+from html.parser import HTMLParser
 from pathlib import Path
 import hashlib
 import json
+import re
 import sys
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -12,49 +13,64 @@ import build_site
 import build_web
 
 
+class Page(HTMLParser):
+    def __init__(self, text):
+        super().__init__()
+        self.ids = []
+        self.links = []
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if "id" in attributes:
+            self.ids.append(attributes["id"])
+        if tag == "a":
+            self.links.append(attributes.get("href"))
+
+
 def check_site(site):
     build_site.build(site)
     public = {p.relative_to(site.parent).as_posix() for p in site.parent.rglob("*") if p.is_file()}
-    expected = {"index.html", "app/index.html", "style.css", "language.js", "favicon.svg",
-                "panel.png", "LICENSE.txt", "THIRD_PARTY.txt", "source.zip"}
-    assert public == {"_headers"} | {"hearkey-1/" + name for name in expected}
-    page = (site / "index.html").read_text()
-    assert 'href="app/"' in page and 'href="source.zip"' in page
-    assert "465 lessons" in page and "465レッスン" in page
-    assert page.index('href="#install"') < page.index('href="app/"')
-    assert "ear training app" in page and "耳コピ練習アプリ" in page
+    expected = {"index.html", "style.css", "language.js", "favicon.svg", "instrument.css",
+                "instrument.js", "panel.png", "LICENSE.txt", "THIRD_PARTY.txt"}
+    assert public == {"_headers", "_redirects"} | {"hearkey-1/" + name for name in expected}
+    text = (site / "index.html").read_text()
+    page = Page(text)
+    assert len(set(page.ids)) == len(page.ids)
+    assert page.ids.index("play") < page.ids.index("sim-screen") < page.ids.index("installation")
+    assert "465 lessons" in text and "465レッスン" in text
+    assert "ear training app" in text and "耳コピ練習アプリ" in text
+    assert "app/" not in page.links and "source.zip" not in text
+    assert "#installation" in page.links
+    assert page.links[1] == build_web.SOURCE_URL  # First badge after the link to kitao.dev.
+    assert "github/stars/kitao/hearkey-1?" in text
+    assert page.links.count(build_web.SOURCE_URL) >= 2
     url = f"{build_web.SOURCE_URL}/releases/download/v{build_web.VERSION}/HearKey-1-Installer.html"
-    assert page.count(f'href="{url}"') == 2
-    assert "Build-Installer.cmd" not in page
-    assert "FM1_PACKAGE = null;" in (site / "app/index.html").read_text()
+    assert page.links.count(url) == 2
+    assert "Build-Installer.cmd" not in text
     assert (site / "panel.png").read_bytes() == (ROOT / "curriculum/panel.png").read_bytes()
-    app = (site / "app/index.html").read_bytes()
-    assert app.count(build_site.SOURCE_LINK.encode()) == 1
-    assert b"checkpoint trial" not in app
+    for name in ("LICENSE", "THIRD_PARTY"):
+        assert (ROOT / (name + ".md")).read_bytes() == (site / (name + ".txt")).read_bytes()
+
+    # The panel uses the same simulator and storage as the offline Workbench.
+    scripts = (site / "instrument.js").read_text()
+    assert "FM1_PACKAGE = null;" in scripts and "checkpoint trial" not in scripts
+    firmware = (ROOT / "build/hearkey-1.wasm").read_bytes()
+    assert build_web.describe(firmware) in scripts
+    manifest = json.loads((ROOT / "sdk/manifest.json").read_bytes())["files"]
+    for name, checksum in manifest.items():
+        data = (ROOT / name).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == checksum
+        if name in ("sdk/Simulator.js", "sdk/WebUpdate.js", "sdk/I18n.js", "sdk/Samples.js"):
+            assert data.decode() in scripts
     reviewed = ROOT / "build/hearkey-1.html"
     if reviewed.exists():
-        assert app.replace(build_site.SOURCE_LINK.encode(), build_web.SOURCE_URL.encode()) == reviewed.read_bytes()
-    with ZipFile(site / "source.zip") as archive:
-        names = {name.removeprefix("hearkey-1/") for name in archive.namelist()}
-        assert names == {"README.md", *build_site.source_files()}
-        assert all(not name.startswith(("curriculum/", "tests/", "build/", ".")) for name in names)
-        assert "python3 tools/build_web.py" in archive.read("hearkey-1/README.md").decode()
-        assert "python3 tools/build_fm1.py" in archive.read("hearkey-1/README.md").decode()
-        assert {"tools/build_fm1.py", "tools/unpack.c"} <= names
-        assert "build/official-web/FM1-Official-Open-Source.html" in archive.read("hearkey-1/tools/Build-Web.ps1").decode()
-        for name, checksum in json.loads(archive.read("hearkey-1/sdk/manifest.json"))["files"].items():
-            assert hashlib.sha256(archive.read("hearkey-1/" + name)).hexdigest() == checksum
-        batch = archive.read("hearkey-1/build.bat")
-        assert batch.splitlines() == (ROOT / "build.bat").read_bytes().splitlines()
-        assert b"\n" not in batch.replace(b"\r\n", b"")
-        for name in names - {"README.md", "build.bat"}:
-            assert archive.read("hearkey-1/" + name) == (ROOT / name).read_bytes()
-        for name in ("LICENSE", "THIRD_PARTY"):
-            assert archive.read("hearkey-1/" + name + ".md") == (site / (name + ".txt")).read_bytes()
+        simulator = re.search(r"const FM1_SIMULATOR = .*?;", reviewed.read_text())[0]
+        assert simulator in scripts
 
 
 if __name__ == "__main__":
     (ROOT / "build").mkdir(exist_ok=True)
     with TemporaryDirectory(dir=ROOT / "build") as folder:
         check_site(Path(folder) / "hearkey-1")
-    print("Website, Workbench and source archive passed.")
+    print("Website, embedded Workbench, GitHub links and installer passed.")

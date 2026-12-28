@@ -100,7 +100,7 @@ placeWarning();
 window.addEventListener('scroll', placeWarning, {passive: true});
 window.addEventListener('resize', placeWarning);
 
-function positionPanel() {
+function centerPanel() {
   const lcd = $('sim-screen').getBoundingClientRect();
   const start = lcd.left - scroll.getBoundingClientRect().left + scroll.scrollLeft;
   const span = button(PLAY).getBoundingClientRect().right - lcd.left;
@@ -109,18 +109,25 @@ function positionPanel() {
   hint.textContent = width >= span ? 'Scroll sideways for more keys and controls.'
                                   : 'Scroll right for PLAY and left for SELECT.';
   scroll.scrollLeft = start - (width - (width >= span ? span : lcd.width)) / 2;
-  const box = $('sim-screen').getBoundingClientRect();
+  return width < span;
+}
+
+// On the website the same page contains the introduction and installation instructions.
+// Loading or resizing it must not pull the reader away from either section.
+function positionPanel() {
+  const narrow = centerPanel();
   if (hint.hidden) return;
+  const box = $('sim-screen').getBoundingClientRect();
   const top = hint.getBoundingClientRect().top;
-  if (width < span && top < 0 && box.bottom - top <= innerHeight)
+  if (narrow && top < 0 && box.bottom - top <= innerHeight)
     window.scrollBy(0, Math.floor(top));
   else if (box.top < 0 || box.bottom > innerHeight)
     window.scrollBy(0, box.top - Math.max(0, (innerHeight - box.height) / 2));
 }
-new ResizeObserver(positionPanel).observe(scroll);
+new ResizeObserver(centerPanel).observe(scroll);
 button(PLAY).addEventListener('click', positionPanel);
 button(PLAY).addEventListener('pointerup', positionPanel);
-positionPanel();
+centerPanel();
 
 /* Reaching for a distant key can hide the verdict. Keep the keys under the
  * fingers until the last release, even if the next question has started. */

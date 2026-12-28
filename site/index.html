@@ -24,6 +24,7 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap"
     />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="instrument.css" />
     <script src="language.js" defer></script>
   </head>
   <body>
@@ -40,24 +41,28 @@
       <p class="intro" lang="en">{{description}}</p>
       <p class="intro" lang="ja">
         シンセサイザー<span class="name">「M-VAVE FM-1」</span
-        >用の耳コピ練習アプリです。鍵盤でひとつの音を探すことから始め、メロディーや和音を聴き取って弾く力を養えます。
+        >用の耳コピ練習アプリです。鍵盤でひとつの音を探すことから始め、全465レッスンでメロディーや和音を聴き取って弾く力を養えます。
       </p>
       {{badges}}
       <div class="links">
-        <a href="#install"
+        <a href="#installation"
           ><span lang="en">Install on the FM-1</span
-          ><span lang="ja">FM-1へのインストール方法</span></a
+          ><span lang="ja">FM-1にインストール</span></a
         >
-        <a href="app/"
-          ><span lang="en">Try it in your browser</span><span lang="ja">ブラウザで試す</span></a
+        <a href="{{repository}}"
+          ><span lang="en">Source code</span><span lang="ja">ソースコード</span></a
         >
       </div>
-      <a class="try" href="app/">
-        <img src="panel.png" width="1000" height="625" alt="" />
-        <span lang="en">Press <strong>PLAY</strong> to try all 465 lessons in your browser.</span>
-        <span lang="ja"><strong>PLAY</strong>を押すと、ブラウザで全465レッスンを試せます。</span>
-      </a>
-      <section id="install" tabindex="-1">
+      <section id="play" aria-label="HearKey-1">
+        <p class="preview">
+          <span lang="en">Press</span>
+          <button type="button" id="preview-play" disabled>PLAY</button>
+          <span lang="en">to try it in your browser.</span>
+          <span lang="ja">を押すとブラウザで試せます。</span>
+        </p>
+        <div id="instrument">{{instrument}}</div>
+      </section>
+      <section id="installation" tabindex="-1">
         <div lang="en">
           <h2>Install on the FM-1</h2>
           {{installation}}
@@ -66,7 +71,7 @@
           <h2>FM-1へのインストール方法</h2>
           <p>
             <a href="{{installer}}"><span class="name">HearKey-1 0.8.0</span>をダウンロード</a
-            >。インストールすると、FM-1本体のソフトウェアが置き換わります。
+            >。FM-1本体のソフトウェアが置き換わります。
           </p>
           <ol>
             <li>
@@ -93,14 +98,11 @@
       </section>
     </main>
     <footer>
-      <a href="source.zip" download>
-        <span lang="en">Source code (ZIP)</span>
-        <span lang="ja">ソースコード（ZIP）</span>
-      </a>
       <a href="LICENSE.txt"><span lang="en">License</span><span lang="ja">ライセンス</span></a>
       <a href="THIRD_PARTY.txt"
         ><span lang="en">Third-party notices</span><span lang="ja">第三者の権利表記</span></a
       >
     </footer>
+    <script src="instrument.js"></script>
   </body>
 </html>
