@@ -37,7 +37,7 @@ def check_site(site):
     text = (site / "index.html").read_text()
     page = Page(text)
     assert len(set(page.ids)) == len(page.ids)
-    order = ["play", "play-heading", "instrument", "sim-screen", "installation"]
+    order = ["play", "play-heading", "instrument", "sim-screen", "installation", "links", "links-heading"]
     assert [name for name in page.ids if name in order] == order
     assert '<section id="play"' in text and 'src="instrument.js"' in text
     assert "Computer keys use US positions" not in text
@@ -49,11 +49,11 @@ def check_site(site):
     assert not {"#install", "#installation"}.intersection(page.links)
     assert page.links[1] == build_web.SOURCE_URL  # First badge after the link to kitao.dev.
     assert "github/stars/kitao/hearkey-1?" in text
-    # A link in the SDK's hidden About dialog does not reach readers after the trial.
-    shell = build_site.introduction("<!-- panel -->")
-    after_panel = shell.split("<!-- panel -->", 1)[1].split("</section>", 1)[0]
-    assert Page(after_panel).links == [build_web.SOURCE_URL]
-    assert "Source code" in after_panel and "ソースコード" in after_panel
+    assert "<footer" not in text
+    links = text.split('<section id="links"', 1)[1].split("</section>", 1)[0]
+    assert "Resources" in links and "関連リンク" in links
+    assert links.count("<li>") == 3
+    assert Page(links).links == [build_web.SOURCE_URL, "LICENSE.txt", "THIRD_PARTY.txt"]
     url = f"{build_web.SOURCE_URL}/releases/download/v{build_web.VERSION}/HearKey-1-Installer.html"
     assert page.links.count(url) == 2
     assert "Build-Installer.cmd" not in text

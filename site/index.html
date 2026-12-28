@@ -52,9 +52,6 @@
         <p class="preview" lang="en">Press PLAY on the right side of the panel to start a lesson.</p>
         <p class="preview" lang="ja">パネル右側のPLAYを押すとレッスンが始まります。</p>
         <div id="instrument">{{instrument}}</div>
-        <p>
-          <a href="{{repository}}"><span lang="en">Source code</span><span lang="ja">ソースコード</span></a>
-        </p>
       </section>
       <section id="installation" tabindex="-1">
         <div lang="en">
@@ -90,13 +87,26 @@
           </p>
         </div>
       </section>
+      <section id="links" aria-labelledby="links-heading">
+        <h2 id="links-heading">
+          <span lang="en">Resources</span>
+          <span lang="ja">関連リンク</span>
+        </h2>
+        <ul>
+          <li>
+            <a href="{{repository}}"><span lang="en">Source code</span><span lang="ja">ソースコード</span></a>
+          </li>
+          <li>
+            <a href="LICENSE.txt"><span lang="en">License</span><span lang="ja">ライセンス</span></a>
+          </li>
+          <li>
+            <a href="THIRD_PARTY.txt"
+              ><span lang="en">Third-party notices</span><span lang="ja">第三者の権利表記</span></a
+            >
+          </li>
+        </ul>
+      </section>
     </main>
-    <footer>
-      <a href="LICENSE.txt"><span lang="en">License</span><span lang="ja">ライセンス</span></a>
-      <a href="THIRD_PARTY.txt"
-        ><span lang="en">Third-party notices</span><span lang="ja">第三者の権利表記</span></a
-      >
-    </footer>
     <script src="instrument.js"></script>
   </body>
 </html>

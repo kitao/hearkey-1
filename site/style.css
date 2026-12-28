@@ -15,8 +15,8 @@ body {
   padding: 10px clamp(20px, 5vw, 32px) 44px;
 }
 
-html:lang(en) :is(main, footer) [lang='ja'],
-html:lang(ja) :is(main, footer) [lang='en']:not(#instrument) {
+html:lang(en) main [lang='ja'],
+html:lang(ja) main [lang='en']:not(#instrument) {
   display: none;
 }
 
@@ -95,28 +95,20 @@ h1 {
   margin: 0 0 20px;
 }
 
-.badges,
-footer {
+.badges {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-}
-
-.badges {
   justify-content: center;
+  gap: 8px;
 }
 
 .badges img {
   display: block;
 }
 
-main > section,
-footer {
-  margin-top: clamp(32px, 5vw, 40px);
-}
-
 main > section {
+  margin-top: clamp(32px, 5vw, 40px);
   scroll-margin-top: 12px;
 }
 
@@ -136,8 +128,8 @@ h2 {
   text-wrap: balance;
 }
 
-#play > p a,
-#installation a {
+#installation a,
+#links a {
   text-decoration: underline;
 }
 
@@ -167,7 +159,8 @@ h2 {
   outline-offset: 8px;
 }
 
-ol {
+ol,
+#links ul {
   margin: 16px 0;
   padding-left: 1.6em;
 }
@@ -179,9 +172,4 @@ li {
 
 li::marker {
   color: var(--muted);
-}
-
-footer {
-  font-size: 0.875rem;
-  column-gap: 1.5em;
 }
