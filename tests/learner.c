@@ -1,0 +1,398 @@
+/* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
+#include "learner.h"
+#include "rules.h"
+
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "check.h"
+#include "hearkey/composer.h"
+#include "hearkey/judge.h"
+
+/* A storage of its own, so that a look at the record changes nothing in that of the program. */
+#define storage_load look_up
+#define storage_save write_down
+#include "hearkey/storage.c"
+#undef storage_load
+#undef storage_save
+
+enum { PATIENCE = 90000, LOOK = 10, BETWEEN_KEYS = 30, MARGIN = 12 };
+
+int number_of(const char *title)
+{
+    int lesson = 1;
+    while (lesson < LESSONS && strcmp(lessons[lesson].title, title)) lesson++;
+    CHECK(!strcmp(lessons[lesson].title, title), "there is no lesson \"%s\"", title);
+    return lesson;
+}
+
+void open_lesson(int lesson)
+{
+    board_start(1);
+    turn_knob(K1, (lesson - 1) / 10);
+    turn_knob(SELECT, (lesson - 1) % 10);
+    press_button(PLAY);
+}
+
+void begin_lesson(int lesson)
+{
+    open_lesson(lesson);
+    while (find_label("Example ")) {
+        board_run(UNREAD);
+        press_button(PLAY);
+    }
+}
+
+int chosen_lesson(void)
+{
+    const struct Label *cursor = find_label(CURSOR);
+    for (int i = 0; cursor && i < canvas_label_count(); i++) {
+        const struct Label *label = &canvas_labels()[i];
+        if (label != cursor && label->y == cursor->y) return atoi(label->text);
+    }
+    return 0;
+}
+
+struct Progress remembered(void)
+{
+    struct Progress progress = {0};
+    CHECK(!look_up(&progress, sizeof progress), "nothing is saved");
+    return progress;
+}
+
+struct Question question_due(void)
+{
+    struct Question question;
+    struct Progress progress = remembered();
+    compose(&question, &progress.attempt);
+    return question;
+}
+
+static int octave_now(void)
+{
+    return (board.lit_buttons >> OCTAVE_UP & 1) - (board.lit_buttons >> OCTAVE_DOWN & 1);
+}
+
+static int key_of(int pitch)
+{
+    return pitch - LOWEST_KEY - OCTAVE * octave_now();
+}
+
+int strike(int pitch)
+{
+    enum { MOST_STEPS = 2 };
+    for (int i = 0; i < MOST_STEPS && key_of(pitch) < 0; i++) press_button(OCTAVE_DOWN);
+    for (int i = 0; i < MOST_STEPS && key_of(pitch) >= KEYS; i++) press_button(OCTAVE_UP);
+    CHECK(key_of(pitch) >= 0 && key_of(pitch) < KEYS, "no key plays %d", pitch);
+    int key = clamp(key_of(pitch), 0, KEYS - 1);
+    hold_key(key);
+    return key;
+}
+
+void let_go(int pitch)
+{
+    release_key(key_of(pitch));
+    board_run(BETWEEN_KEYS);
+}
+
+void play_key(int pitch)
+{
+    strike(pitch);
+    let_go(pitch);
+}
+
+void play_answer(const struct Question *question)
+{
+    for (int i = 0; i < question->note_count; i++) play_key(question->notes[i].pitch);
+}
+
+void play_wrong_key_after(const struct Question *question, int found)
+{
+    struct Answer before = {0}, answer;
+    int octave = octave_now(), pitch = LOWEST_KEY;
+    for (int i = 0; i < found; i++) judge(&before, question, question->notes[i].pitch, octave);
+    /* A tone of the chord would wait for the lowest one. */
+    for (answer = before; judge(&answer, question, pitch, octave) != WRONG_NOTE; pitch++)
+        answer = before;
+    play_key(pitch);
+}
+
+void play_wrong_key(const struct Question *question)
+{
+    play_wrong_key_after(question, 0);
+}
+
+void check_transposed_return(int lesson, const struct Question *first, const struct Question *again)
+{
+    CHECK(!is_same_key(first->key, again->key), "no transposition in %d", lesson);
+    CHECK(first->task == again->task && first->parts == again->parts &&
+          first->is_second_part == again->is_second_part, "wrong part in %d", lesson);
+    CHECK(first->note_count == again->note_count, "wrong length in %d", lesson);
+    for (int i = 0; i < again->note_count; i++) {
+        const struct Note *a = &first->notes[i], *b = &again->notes[i];
+        CHECK(a->match == b->match && pitch_class(a->pitch - first->key.tonic) ==
+              pitch_class(b->pitch - again->key.tonic), "lost note %d in %d", i, lesson);
+        if (i && a->match == FROM_LAST)
+            CHECK(a->pitch - a[-1].pitch == b->pitch - b[-1].pitch,
+                  "changed interval at note %d in %d", i, lesson);
+    }
+}
+
+/* The title of the lesson, for the messages of failed checks. */
+static const char *heading(void)
+{
+    return canvas_labels()[0].text;
+}
+
+void await(const char *text)
+{
+    for (int waited = 0; !find_label(text) && waited < PATIENCE; waited += LOOK) board_run(LOOK);
+    CHECK(find_label(text), "%s: \"%s\" does not appear", heading(), text);
+}
+
+void await_end_of(const char *text)
+{
+    for (int waited = 0; find_label(text) && waited < PATIENCE; waited += LOOK) board_run(LOOK);
+    CHECK(!find_label(text), "%s: \"%s\" does not go away", heading(), text);
+}
+
+struct Question await_music(void)
+{
+    if (!find_label("Your turn")) await("Answer anytime");
+    return question_due();
+}
+
+int is_turn(void)
+{
+    return (find_label("Answer anytime") || find_label("Your turn")) && !(board.lit_buttons >> PLAY & 1);
+}
+
+struct Question await_turn(void)
+{
+    for (int waited = 0; !is_turn() && waited < PATIENCE; waited += LOOK) board_run(LOOK);
+    CHECK(is_turn(), "%s: the question never ends", heading());
+    return question_due();
+}
+
+void answer_next(void)
+{
+    struct Question question = await_turn();
+    play_answer(&question);
+}
+
+void miss_next(void)
+{
+    struct Question question = await_turn();
+    play_wrong_key(&question);
+}
+
+/* The last lesson completes the course. */
+int has_passed(void)
+{
+    return find_label("Lesson complete") || find_label("Course complete");
+}
+
+void complete_lesson(void)
+{
+    enum { MOST_LOOKS = 100000 };
+    for (int looks = 0; !has_passed() && looks < MOST_LOOKS; looks++) {
+        if (is_turn()) answer_next();
+        board_run(LOOK);
+    }
+    CHECK(has_passed(), "%s does not end", heading());
+    board_run(UNREAD);
+}
+
+/* Let the actual Workbench start at a failure reached by playing on the test board.
+ * Save only the two simulated sectors, with no data from a real browser. */
+static void write_position(const char *dir, int lesson, const char *stage, int key)
+{
+    char name[80];
+    snprintf(name, sizeof name, "%s/%d-%s.bin", dir, lesson, stage);
+    FILE *file = fopen(name, "wb");
+    CHECK(file, "cannot open %s", name);
+    if (!file) return;
+    size_t bytes = flash_sector(15) - flash_sector(13);
+    CHECK(fwrite(flash_sector(13), 1, bytes, file) == bytes, "cannot write %s", name);
+    if (key >= 0) CHECK(fputc(key, file) != EOF, "cannot write final key");
+    CHECK(!fclose(file), "cannot close %s", name);
+}
+
+void save_position(int lesson, const char *stage, int key)
+{
+    write_position(RECORDS, lesson, stage, key);
+}
+
+void save_for_return(int lesson, const char *stage)
+{
+    write_position(RECORDS "/returns", lesson, stage, -1);
+}
+
+void save_final_key(int lesson, const char *stage)
+{
+    struct Question q = await_music();
+    if (q.parts == 2) {
+        play_answer(&q);
+        q = await_music();
+    }
+    for (int i = 0; i < q.note_count - 1; i++) play_key(q.notes[i].pitch);
+    press_button(HOME);
+    struct Attempt attempt = remembered().attempt;
+    int last = q.notes[q.note_count - 1].pitch;
+    int key = nearest_on_keyboard(last, attempt.answer.octave) - LOWEST_KEY -
+              OCTAVE * attempt.answer.octave;
+    struct Answer check = attempt.answer;
+    CHECK(judge(&check, &q, LOWEST_KEY + OCTAVE * check.octave + key, check.octave) == RIGHT &&
+          is_complete(&check, &q), "the saved answer needs more than the last key");
+    save_position(lesson, stage, key);
+}
+
+static int overlap(const struct Label *a, int right_a, const struct Label *b, int right_b)
+{
+    return a->text[0] && b->text[0] && a->y < b->y + CELL_HEIGHT && b->y < a->y + CELL_HEIGHT &&
+           a->x < right_b && b->x < right_a;
+}
+
+static int has_ink(const struct Label *label, int place)
+{
+    int left = label->x + place * CELL_WIDTH;
+    for (int y = label->y; y < label->y + CELL_HEIGHT; y++)
+        for (int x = left; x < left + CELL_WIDTH; x++)
+            if (board.pixels[y * SCREEN_SIZE + x] == label->color) return 1;
+    return 0;
+}
+
+static void check_label(const struct Label *label, int right)
+{
+    if (!label->text[0]) return;
+    int inside = label->x >= MARGIN && right <= SCREEN_SIZE - MARGIN && label->y >= 0 &&
+                 label->y + CELL_HEIGHT <= SCREEN_SIZE;
+    CHECK(inside, "%s: \"%s\" leaves the margins", heading(), label->text);
+    if (!inside) return;
+    for (int i = 0; label->text[i]; i++)
+        CHECK(label->text[i] == ' ' || has_ink(label, i), "%s: %d of \"%s\" is not drawn",
+              heading(), i, label->text);
+}
+
+void check_screen(void)
+{
+    const struct Label *labels = canvas_labels();
+    int count = canvas_label_count(), right[MAX_LABELS];
+    CHECK(count < MAX_LABELS, "%s: the screen is full", heading());
+    for (int i = 0; i < count; i++) {
+        const struct Label *label = &labels[i];
+        right[i] = label->x + canvas_width(label->text);
+        check_label(label, right[i]);
+        for (int j = 0; j < i; j++)
+            CHECK(!overlap(label, right[i], &labels[j], right[j]),
+                  "%s: \"%s\" covers \"%s\"", heading(),
+                  label->text, labels[j].text);
+    }
+}
+
+static int count_pictures(const char *picture, enum Color color)
+{
+    int count = 0;
+    for (int i = 0; i < canvas_label_count(); i++) {
+        const struct Label *label = &canvas_labels()[i];
+        if (label->color == color && !strcmp(label->text, picture)) count++;
+    }
+    return count;
+}
+
+int hearts(void)
+{
+    return count_pictures(HEART, LOVE);
+}
+
+int dots(void)
+{
+    return count_pictures(DOT, ACCENT);
+}
+
+int rings(void)
+{
+    return count_pictures(RING, INK);
+}
+
+int empty_dots(void)
+{
+    return count_pictures(SMALL_DOT, QUIET);
+}
+
+/* Among the pictures of one kind. */
+static unsigned find_lit(const char *dark, const char *lit)
+{
+    unsigned places = 0;
+    for (int i = 0, place = 0; i < canvas_label_count(); i++) {
+        const struct Label *label = &canvas_labels()[i];
+        int is_lit = !strcmp(label->text, lit);
+        if (is_lit && label->color == PITCH) places |= 1U << place;
+        place += is_lit || !strcmp(label->text, dark);
+    }
+    return places;
+}
+
+unsigned lit_blanks(void)
+{
+    return find_lit(BLANK, NOTE);
+}
+
+unsigned lit_rests(void)
+{
+    return find_lit(REST, REST);
+}
+
+/* Semitones above C or above Do. */
+static int read_name(const char **text)
+{
+    static const struct {
+        const char *name;
+        int semitones;
+    } names[] = {{"Do", 0}, {"Re", 2}, {"Mi", 4}, {"Fa", 5}, {"Sol", 7}, {"La", 9}, {"Ti", 11},
+                 {"C", 0}, {"D", 2}, {"E", 4}, {"F", 5}, {"G", 7}, {"A", 9}, {"B", 11}};
+    for (int i = 0; i < (int)(sizeof names / sizeof *names); i++) {
+        int length = strlen(names[i].name);
+        if (strncmp(*text, names[i].name, length)) continue;
+        *text += length;
+        int semitones = names[i].semitones;
+        if (**text == '#' || **text == '~') semitones += *(*text)++ == '#' ? 1 : -1;
+        return semitones;
+    }
+    CHECK(0, "%s: nobody can read \"%s\"", heading(), *text);
+    *text += strlen(*text);
+    return 0;
+}
+
+/* The names of the answer stand above the middle, one label for each note or chord. */
+static int is_name(const struct Label *label)
+{
+    enum { MIDDLE = 113 };
+    return label->y < MIDDLE && (label->color == PITCH || label->color == CAUTION);
+}
+
+int marked_name(void)
+{
+    for (int i = 0, place = 0; i < canvas_label_count(); i++) {
+        const struct Label *label = &canvas_labels()[i];
+        if (is_name(label) && label->color == CAUTION) return place;
+        place += is_name(label);
+    }
+    return -1;
+}
+
+int read_names(const struct Question *question, int classes[MAX_NOTES])
+{
+    struct Key key = question->key;
+    int count = 0, home = question->is_sung ? (key.is_minor ? relative_key(key) : key).tonic : 0;
+    for (int i = 0; i < canvas_label_count(); i++) {
+        const struct Label *label = &canvas_labels()[i];
+        const char *text = label->text;
+        if (!is_name(label)) continue;
+        while (*text && count < MAX_NOTES)
+            if (*text == ' ') text++;
+            else classes[count++] = pitch_class(home + read_name(&text));
+    }
+    return count;
+}

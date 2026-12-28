@@ -1,0 +1,38 @@
+const key = 'kitao.dev.language';
+const menu = document.querySelector('nav');
+const buttons = menu.querySelectorAll('button');
+let preference;
+
+try {
+  const stored = localStorage.getItem(key);
+  if (stored === 'en' || stored === 'ja') preference = stored;
+} catch {
+  // Language selection also works without storage.
+}
+
+function showLanguage() {
+  const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
+  const language =
+    preference ||
+    languages
+      .map((tag) => tag.toLowerCase().split('-')[0])
+      .find((lang) => lang === 'en' || lang === 'ja') ||
+    'en';
+  document.documentElement.lang = language;
+  for (const button of buttons) button.setAttribute('aria-pressed', button.lang === language);
+}
+
+for (const button of buttons) {
+  button.addEventListener('click', () => {
+    preference = button.lang;
+    showLanguage();
+    try {
+      localStorage.setItem(key, preference);
+    } catch {
+      // Keep the selection for this page.
+    }
+  });
+}
+showLanguage();
+menu.hidden = false;
+window.addEventListener('languagechange', showLanguage);

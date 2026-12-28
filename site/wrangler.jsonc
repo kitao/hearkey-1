@@ -1,0 +1,33 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "hearkey-1",
+  "compatibility_date": "2026-10-06",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "kitao.dev/hearkey-1/*", "zone_name": "kitao.dev" },
+    { "pattern": "kitao.dev/hearkey-1", "zone_name": "kitao.dev" },
+  ],
+  "assets": { "directory": "../dist" },
+  "build": {
+    "command": "python3 -B ../tools/build_site.py",
+    "watch_dir": [
+      "index.html",
+      "style.css",
+      "language.js",
+      "_headers",
+      "favicon.svg",
+      "../README.md",
+      "../curriculum/panel.png",
+      "../curriculum/build.md",
+      "../build.bat",
+      "../tools",
+      "../app",
+      "../sdk",
+      "../web",
+      "../third_party/synth",
+      "../LICENSE.md",
+      "../THIRD_PARTY.md",
+    ],
+  },
+}

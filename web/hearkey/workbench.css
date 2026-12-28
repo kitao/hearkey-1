@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception
+ * The Workbench without the parts that edit sounds and projects. HearKey-1 has none.
+ */
+.sim-toolbar label:has(#sim-volume), .navigation-row, #device-sync-status, .preset-home, #sim-tap-tempo, #sim-panic, #sim-status,
+#sim-record-state, .workspace-extras, #sim-lcd-targets {
+  display: none !important;
+}
+.workspace { display: block; }
+main { max-width: 1056px; }
+
+/* The panel at the size at which every pixel of the LCD is one pixel of the page. */
+.sim-device { width: 1000px; min-width: 1000px; }
+.lcd-surface { display: grid; place-items: center; }
+#sim-screen { width: 240px; height: 240px; border: 0; }
+
+/* What HearKey-1 does not use. */
+.sim-device [inert] { opacity: .4; }
+
+#sound-problem { margin: 0 0 8px; color: #ffdb99; }
+#sim-storage-warning {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
+  padding: 5px 10px;
+  background: #542908;
+  color: #ffdfb4;
+  font: bold 13px/18px system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+#sim-storage-warning.below { top: auto; bottom: 0; }
+#reading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+#computer-keys {
+  position: relative;
+  width: 1000px;
+  height: 46px;
+  margin-top: 10px;
+  font: 12px/18px ui-monospace, monospace;
+  color: #b2c7ce;
+}
+#computer-keys > span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+#computer-keys .white { top: 24px; }
+#computer-keys kbd {
+  display: inline-block;
+  width: 19px;
+  margin-right: 4px;
+  border-radius: 4px;
+  background: #304048;
+  color: #f6fafb;
+  font: bold 13px/19px ui-monospace, monospace;
+  text-align: center;
+}

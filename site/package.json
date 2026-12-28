@@ -1,0 +1,23 @@
+{
+  "name": "hearkey-1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node scripts/wrangler.mjs dev --port 4173",
+    "build": "python3 -B ../tools/build_site.py",
+    "test": "node --test tests/wrangler.test.mjs && python3 -B tests/build_test.py",
+    "deploy:check": "npm test && node scripts/wrangler.mjs deploy --dry-run",
+    "deploy": "npm run deploy:check && node scripts/wrangler.mjs deploy --strict"
+  },
+  "devDependencies": {
+    "wrangler": "4.150.0"
+  },
+  "overrides": {
+    "miniflare@5.20261006.2-beta": {
+      "undici": "7.30.1"
+    }
+  }
+}

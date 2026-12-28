@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>HearKey-1</title>
+    <meta name="description" content="{{description}}" />
+    <link rel="canonical" href="https://kitao.dev/hearkey-1/" />
+    <meta property="og:title" content="HearKey-1" />
+    <meta property="og:description" content="{{description}}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://kitao.dev/hearkey-1/" />
+    <meta property="og:image" content="https://kitao.dev/hearkey-1/panel.png" />
+    <meta property="og:image:width" content="1000" />
+    <meta property="og:image:height" content="625" />
+    <meta property="og:image:alt" content="The FM-1 keyboard and display during Lesson 68" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="language.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <a href="https://kitao.dev/"><span>kitao.dev</span></a>
+      <nav aria-label="Language / 言語" hidden>
+        <button type="button" lang="en"><span>English</span></button>
+        <span aria-hidden="true">/</span>
+        <button type="button" lang="ja"><span>日本語</span></button>
+      </nav>
+    </header>
+    <main>
+      <h1>HearKey-1</h1>
+      <p class="intro" lang="en">{{description}}</p>
+      <p class="intro" lang="ja">
+        シンセサイザー<span class="name">「M-VAVE FM-1」</span
+        >用の耳コピ練習アプリです。鍵盤でひとつの音を探すことから始め、メロディーや和音を聴き取って弾く力を養えます。
+      </p>
+      {{badges}}
+      <div class="links">
+        <a href="#install"
+          ><span lang="en">Install on the FM-1</span
+          ><span lang="ja">FM-1へのインストール方法</span></a
+        >
+        <a href="app/"
+          ><span lang="en">Try it in your browser</span><span lang="ja">ブラウザで試す</span></a
+        >
+      </div>
+      <a class="try" href="app/">
+        <img src="panel.png" width="1000" height="625" alt="" />
+        <span lang="en">Press <strong>PLAY</strong> to try all 465 lessons in your browser.</span>
+        <span lang="ja"><strong>PLAY</strong>を押すと、ブラウザで全465レッスンを試せます。</span>
+      </a>
+      <section id="install" tabindex="-1">
+        <div lang="en">
+          <h2>Install on the FM-1</h2>
+          {{installation}}
+        </div>
+        <div lang="ja">
+          <h2>FM-1へのインストール方法</h2>
+          <p>
+            HearKey-1はFM-1のファームウェアを書き換えて使います。現在の版は実機での動作未確認です。インストーラーは配布していないため、Windowsで作成します。
+          </p>
+          <ol>
+            <li>
+              <a href="https://open.m-vave.com/fm1-workbench">M-VAVEのWorkbench</a
+              >で、プロジェクト、音色、サンプルをそれぞれバックアップします。現在のファームウェアに戻すためのファイルや復旧ツールも用意してください。
+            </li>
+            <li>
+              64ビット版Windowsに<a href="{{toolchain}}">JieLi 2.5.3</a>をインストールします。<a
+                href="source.zip"
+                download
+                ><span class="name">HearKey-1</span>と<span class="name">FM-1 SDK</span>（ZIP）</a
+              >をダウンロードして展開し、<strong>Build-Installer.cmd</strong>をダブルクリックします。初回はWASI
+              SDKもダウンロードされます。
+            </li>
+            <li>
+              ビルドに成功したら、作成された<strong>HearKey-1.html</strong>をパソコンのChromeかEdgeで開きます。データ通信対応のUSBケーブルでFM-1だけを接続し、<strong
+                >Device update</strong
+              >
+              → <strong>Connect device</strong>を選び、MIDIへのアクセスを許可します。
+            </li>
+            <li>
+              機種名とバックアップを確認して、<strong>Start update</strong
+              >を押します。更新とサンプルの確認が終わるまで、電源を切ったりUSBケーブルを抜いたりしないでください。強制書き込みを求められた場合は、互換性を確認できるまで中止してください。
+            </li>
+          </ol>
+          <p>
+            <strong>工場出荷時に戻すには</strong>、更新画面の<strong
+              >Recovery &amp; force update</strong
+            >
+            →
+            <strong>Restore original V15</strong
+            >を選びます。音色が初期化され、プロジェクトやサンプルが消えることがあります。バックアップは別途復元が必要です。
+          </p>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a href="source.zip" download>
+        <span lang="en">Source code (ZIP)</span>
+        <span lang="ja">ソースコード（ZIP）</span>
+      </a>
+      <a href="LICENSE.txt"><span lang="en">License</span><span lang="ja">ライセンス</span></a>
+      <a href="THIRD_PARTY.txt"
+        ><span lang="en">Third-party notices</span><span lang="ja">第三者の権利表記</span></a
+      >
+    </footer>
+  </body>
+</html>
