@@ -10,10 +10,9 @@
 }
 
 body {
-  max-width: 1000px;
+  max-width: 48rem;
   margin: auto;
   padding: 10px clamp(20px, 5vw, 32px) 44px;
-  text-align: center;
 }
 
 html:lang(en) :is(main, footer) [lang='ja'],
@@ -46,6 +45,7 @@ nav button {
 header a {
   color: inherit;
 }
+
 nav button {
   border: none;
   background: none;
@@ -58,6 +58,7 @@ nav button[aria-pressed='true'] {
   color: #fff;
   cursor: default;
 }
+
 a:hover,
 nav button[aria-pressed='false']:hover {
   color: #e0ffeb;
@@ -73,94 +74,114 @@ button:focus-visible {
 header :focus-visible {
   outline: none;
 }
+
 header :focus-visible span {
   outline: 1px solid var(--muted);
   outline-offset: 2px;
 }
 
+h1,
+.intro {
+  text-align: center;
+}
+
 h1 {
-  margin: 10px 0 12px;
+  margin: 10px 0 16px;
   font-size: clamp(2rem, 6vw, 2.75rem);
   line-height: 1.25;
 }
-main > p {
-  max-width: 48rem;
-}
-main > p,
-#installation p {
-  margin: 12px auto;
-  text-wrap: pretty;
-}
+
 .intro {
-  text-wrap: balance;
+  margin: 0 0 20px;
 }
+
 .badges,
 footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .badges {
-  margin: 18px 0;
+  justify-content: center;
 }
+
 .badges img {
   display: block;
 }
-#play,
-#installation {
-  max-width: 48rem;
-  margin: 32px auto 0;
-  text-align: left;
+
+main > section,
+footer {
+  margin-top: clamp(32px, 5vw, 40px);
+}
+
+main > section {
   scroll-margin-top: 12px;
 }
-#play .preview {
-  margin: 0 auto 10px;
-  color: var(--muted);
-  font-size: 0.9375rem;
+
+h2 {
+  margin: 0 0 16px;
+  font-size: clamp(1.125rem, 4vw, 1.4rem);
+  line-height: 1.4;
 }
+
+#play > p,
+#installation p {
+  margin: 0;
+}
+
+.intro,
+.preview {
+  text-wrap: balance;
+}
+
+#play > p a,
+#installation a {
+  text-decoration: underline;
+}
+
 #instrument .site-header,
 #instrument .performance-stage .sim-toolbar,
 #instrument .panel-caption,
 #instrument #panel-scroll {
   display: none;
 }
+
 #installation {
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
-/* Inline links need contrast with both the paragraph and the background. */
-#installation a:not(:hover) {
-  color: #41926d;
-  font-weight: 700;
+
+.name {
+  white-space: nowrap;
 }
-.name,
+
 #installation strong {
   display: inline-block;
   max-width: 100%;
 }
+
 #installation:focus-visible {
   outline: 1px solid var(--muted);
   outline-offset: 8px;
 }
-h2 {
-  font-size: clamp(1.125rem, 4vw, 1.5rem);
-  margin: 0 0 12px;
-  line-height: 1.5;
-}
+
 ol {
+  margin: 16px 0;
   padding-left: 1.6em;
 }
+
 li {
   padding-left: 0.25em;
   margin-block: 12px;
 }
+
 li::marker {
   color: var(--muted);
 }
+
 footer {
   font-size: 0.875rem;
-  margin-top: 28px;
   column-gap: 1.5em;
 }

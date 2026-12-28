@@ -49,7 +49,11 @@ def check_site(site):
     assert not {"#install", "#installation"}.intersection(page.links)
     assert page.links[1] == build_web.SOURCE_URL  # First badge after the link to kitao.dev.
     assert "github/stars/kitao/hearkey-1?" in text
-    assert page.links.count(build_web.SOURCE_URL) >= 2
+    # A link in the SDK's hidden About dialog does not reach readers after the trial.
+    shell = build_site.introduction("<!-- panel -->")
+    after_panel = shell.split("<!-- panel -->", 1)[1].split("</section>", 1)[0]
+    assert Page(after_panel).links == [build_web.SOURCE_URL]
+    assert "Source code" in after_panel and "ソースコード" in after_panel
     url = f"{build_web.SOURCE_URL}/releases/download/v{build_web.VERSION}/HearKey-1-Installer.html"
     assert page.links.count(url) == 2
     assert "Build-Installer.cmd" not in text
