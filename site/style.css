@@ -121,26 +121,6 @@ footer {
   color: var(--muted);
   font-size: 0.9375rem;
 }
-#preview-play {
-  padding: 7px 12px;
-  border: 0;
-  border-radius: 5px;
-  color: #14251f;
-  background: var(--accent);
-  font: 700 0.875rem/1.4 system-ui, sans-serif;
-  cursor: pointer;
-}
-#preview-play:hover {
-  background: #d4f6e7;
-}
-#preview-play:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-#instrument {
-  text-align: left;
-}
 #instrument .site-header {
   display: none;
 }

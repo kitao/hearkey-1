@@ -40,6 +40,7 @@ def check_site(site):
     order = ["play", "play-heading", "instrument", "sim-screen", "installation"]
     assert [name for name in page.ids if name in order] == order
     assert '<section id="play"' in text and 'src="instrument.js"' in text
+    assert "preview-play" not in page.ids
     assert "Web Simulator" in text and "Webシミュレーター" in text
     assert "465 lessons" in text and "465レッスン" in text
     assert "ear training app" in text and "耳コピ練習アプリ" in text

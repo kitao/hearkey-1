@@ -45,16 +45,3 @@ function followInstallationLink() {
 }
 window.addEventListener('hashchange', followInstallationLink);
 followInstallationLink();
-
-// On a phone the panel's PLAY button may be outside the visible part of the keyboard.
-const preview = document.getElementById('preview-play');
-const play = document.querySelector('#sim-device [data-button="12"]');
-function showAvailability() {
-  preview.disabled = play.disabled;
-}
-new MutationObserver(showAvailability).observe(play, { attributes: true, attributeFilter: ['disabled'] });
-showAvailability();
-preview.addEventListener('click', () => {
-  play.click();
-  document.querySelector('.device-scroll').scrollIntoView({ block: 'nearest' });
-});
