@@ -8,13 +8,12 @@
 .workspace { display: block; }
 main { max-width: 1056px; }
 
-/* The panel at the size at which every pixel of the LCD is one pixel of the page. */
-.sim-device { width: 1000px; min-width: 1000px; }
-.lcd-surface { display: grid; place-items: center; }
-#sim-screen { width: 240px; height: 240px; border: 0; }
-
-/* What HearKey-1 does not use. */
-.sim-device [inert] { opacity: .4; }
+/* Only the standalone review page fixes the LCD at native size.
+ * The embedded instrument uses the manufacturer's responsive faceplate. */
+main > #tab-sim .sim-device { width: 1000px; min-width: 1000px; }
+main > #tab-sim .lcd-surface { display: grid; place-items: center; }
+main > #tab-sim #sim-screen { width: 240px; height: 240px; border: 0; }
+main > #tab-sim .sim-device [inert] { opacity: .4; }
 
 #sound-problem { margin: 0 0 8px; color: #ffdb99; }
 #sim-storage-warning {

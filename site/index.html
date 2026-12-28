@@ -44,27 +44,22 @@
         >用の耳コピ練習アプリです。鍵盤でひとつの音を探すことから始め、全465レッスンでメロディーや和音を聴き取って弾く力を養えます。
       </p>
       {{badges}}
-      <div class="links">
-        <a href="#installation"
-          ><span lang="en">Install on the FM-1</span
-          ><span lang="ja">FM-1にインストール</span></a
-        >
-        <a href="{{repository}}"
-          ><span lang="en">Source code</span><span lang="ja">ソースコード</span></a
-        >
-      </div>
-      <section id="play" aria-label="HearKey-1">
+      <section id="play" aria-labelledby="play-heading">
+        <h2 id="play-heading">
+          <span lang="en">Web Simulator</span>
+          <span lang="ja">Webシミュレーター</span>
+        </h2>
         <p class="preview">
           <span lang="en">Press</span>
           <button type="button" id="preview-play" disabled>PLAY</button>
-          <span lang="en">to try it in your browser.</span>
-          <span lang="ja">を押すとブラウザで試せます。</span>
+          <span lang="en">to hear the examples. Then use the on-screen keys to play what you hear.</span>
+          <span lang="ja">を押すとお手本が流れます。続いて出題される音を画面の鍵盤で弾きます。</span>
         </p>
         <div id="instrument">{{instrument}}</div>
       </section>
       <section id="installation" tabindex="-1">
         <div lang="en">
-          <h2>Install on the FM-1</h2>
+          <h2>Installation</h2>
           {{installation}}
         </div>
         <div lang="ja">
@@ -98,6 +93,7 @@
       </section>
     </main>
     <footer>
+      <a href="{{repository}}"><span lang="en">Source code</span><span lang="ja">ソースコード</span></a>
       <a href="LICENSE.txt"><span lang="en">License</span><span lang="ja">ライセンス</span></a>
       <a href="THIRD_PARTY.txt"
         ><span lang="en">Third-party notices</span><span lang="ja">第三者の権利表記</span></a

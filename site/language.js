@@ -33,12 +33,18 @@ for (const button of buttons) {
     }
   });
 }
+// Keep the Workbench's language and font metrics when the article switches languages.
+document.getElementById('instrument').lang = document.documentElement.lang;
 showLanguage();
 menu.hidden = false;
 window.addEventListener('languagechange', showLanguage);
 
 // The original release links to #install, an ID also used by the SDK updater.
-if (location.hash === '#install') location.replace('#installation');
+function followInstallationLink() {
+  if (location.hash === '#install') location.replace('#installation');
+}
+window.addEventListener('hashchange', followInstallationLink);
+followInstallationLink();
 
 // On a phone the panel's PLAY button may be outside the visible part of the keyboard.
 const preview = document.getElementById('preview-play');

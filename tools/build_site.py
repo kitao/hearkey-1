@@ -21,14 +21,15 @@ def read(path):
 
 def introduction(instrument):
     parts = read("README.md").decode().split("\n\n")
-    description, = (p for p in parts if p.startswith("HearKey-1 is "))
-    badges, = (p for p in parts if p.startswith('<div class="badges"'))
+    install = parts.index("## Installation")
+    intro = parts[:install]
+    description, = (p for p in intro if p.startswith("HearKey-1 is "))
+    badges, = (p for p in intro if p.startswith('<div class="badges"'))
     if len(re.findall(r'<a href="https://', badges)) != 4 or re.search(
             r'<(?!/?(?:div|a|img)\b)|\bon\w+\s*=|(?:href|src)="(?!https://)', badges, re.I):
         raise ValueError("Review the support links in README.md")
 
-    first = parts.index("## Install on the FM-1") + 1
-    text = html.escape("\n\n".join(parts[first:first + 3]))
+    text = html.escape("\n\n".join(parts[install + 1:install + 4]))
     installer, = re.findall(r"\[Download HearKey-1 [^\]]+\]\((https://github\.com/kitao/hearkey-1/releases/download/[^)]+)\)", text)
     text = re.sub(r"\*\*(.*?)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"\[(.*?)\]\((https://[^)]+)\)", r'<a href="\2">\1</a>', text)

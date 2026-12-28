@@ -37,11 +37,14 @@ def check_site(site):
     text = (site / "index.html").read_text()
     page = Page(text)
     assert len(set(page.ids)) == len(page.ids)
-    assert page.ids.index("play") < page.ids.index("sim-screen") < page.ids.index("installation")
+    order = ["play", "play-heading", "instrument", "sim-screen", "installation"]
+    assert [name for name in page.ids if name in order] == order
+    assert '<section id="play"' in text and 'src="instrument.js"' in text
+    assert "Web Simulator" in text and "Webシミュレーター" in text
     assert "465 lessons" in text and "465レッスン" in text
     assert "ear training app" in text and "耳コピ練習アプリ" in text
     assert "app/" not in page.links and "source.zip" not in text
-    assert "#installation" in page.links
+    assert not {"#install", "#installation"}.intersection(page.links)
     assert page.links[1] == build_web.SOURCE_URL  # First badge after the link to kitao.dev.
     assert "github/stars/kitao/hearkey-1?" in text
     assert page.links.count(build_web.SOURCE_URL) >= 2
@@ -53,6 +56,12 @@ def check_site(site):
         assert (ROOT / (name + ".md")).read_bytes() == (site / (name + ".txt")).read_bytes()
 
     # The panel uses the same simulator and storage as the offline Workbench.
+    template = (ROOT / "sdk/Update.html.in").read_text()
+    panel = re.search(r'<div id="sim-device".*?<div id="sim-keyboard".*?</div>', template, re.S)[0]
+    assert panel in text
+    css = (site / "instrument.css").read_text()
+    for style in re.findall(r"<style>(.*?)</style>", template, re.S):
+        assert style.replace(":root", "&") in css
     scripts = (site / "instrument.js").read_text()
     assert "FM1_PACKAGE = null;" in scripts and "checkpoint trial" not in scripts
     firmware = (ROOT / "build/hearkey-1.wasm").read_bytes()

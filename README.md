@@ -9,9 +9,9 @@
 
 HearKey-1 is an ear training app for the M-VAVE FM-1 synthesizer. Learn to play by ear in 465 lessons, from single notes to melodies and chords.
 
-**[▸ Try it in your browser](https://kitao.dev/hearkey-1/#play)** · [How to play](curriculum/guide.md)
+**[▸ Try it in your browser](https://kitao.dev/hearkey-1/#play)**
 
-## Install on the FM-1
+## Installation
 
 [Download HearKey-1 0.8.0](https://github.com/kitao/hearkey-1/releases/download/v0.8.0/HearKey-1-Installer.html). Installing the app replaces the software on your FM-1.
 
@@ -24,4 +24,6 @@ HearKey-1 is an ear training app for the M-VAVE FM-1 synthesizer. Learn to play 
 
 [![The FM-1 keyboard and display during Lesson 68](curriculum/panel.png)](https://kitao.dev/hearkey-1/#play)
 
-[License](LICENSE.md) · [Third-party notices](THIRD_PARTY.md)
+## License
+
+HearKey-1 is licensed under [GPLv3 with the FM-1 SDK linking exception](LICENSE.md). The [SDK and third-party components](THIRD_PARTY.md) have separate terms.
