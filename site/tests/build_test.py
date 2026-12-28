@@ -23,7 +23,9 @@ def check_site(site):
     assert "465 lessons" in page and "465レッスン" in page
     assert page.index('href="#install"') < page.index('href="app/"')
     assert "ear training app" in page and "耳コピ練習アプリ" in page
-    assert page.count("Build-Installer.cmd") == 2
+    url = f"{build_web.SOURCE_URL}/releases/download/v{build_web.VERSION}/HearKey-1-Installer.html"
+    assert page.count(f'href="{url}"') == 2
+    assert "Build-Installer.cmd" not in page
     assert "FM1_PACKAGE = null;" in (site / "app/index.html").read_text()
     assert (site / "panel.png").read_bytes() == (ROOT / "curriculum/panel.png").read_bytes()
     app = (site / "app/index.html").read_bytes()
@@ -34,21 +36,18 @@ def check_site(site):
         assert app.replace(build_site.SOURCE_LINK.encode(), build_web.SOURCE_URL.encode()) == reviewed.read_bytes()
     with ZipFile(site / "source.zip") as archive:
         names = {name.removeprefix("hearkey-1/") for name in archive.namelist()}
-        assert names == {"README.md", "Build-Installer.cmd", *build_site.source_files()}
+        assert names == {"README.md", *build_site.source_files()}
         assert all(not name.startswith(("curriculum/", "tests/", "build/", ".")) for name in names)
         assert "python3 tools/build_web.py" in archive.read("hearkey-1/README.md").decode()
-        installer = archive.read("hearkey-1/Build-Installer.cmd").decode()
-        assert installer.splitlines() == (ROOT / "tools/Build-Installer.cmd").read_text().splitlines()
-        assert "call build.bat --package" in installer and build_site.SOURCE_LINK in installer
-        assert "if errorlevel 1 goto failed" in installer
-        assert "build/official-web/FM1-Official-Open-Source.html" in installer.replace(chr(92), "/")
+        assert "python3 tools/build_fm1.py" in archive.read("hearkey-1/README.md").decode()
+        assert {"tools/build_fm1.py", "tools/unpack.c"} <= names
         assert "build/official-web/FM1-Official-Open-Source.html" in archive.read("hearkey-1/tools/Build-Web.ps1").decode()
         for name, checksum in json.loads(archive.read("hearkey-1/sdk/manifest.json"))["files"].items():
             assert hashlib.sha256(archive.read("hearkey-1/" + name)).hexdigest() == checksum
         batch = archive.read("hearkey-1/build.bat")
         assert batch.splitlines() == (ROOT / "build.bat").read_bytes().splitlines()
         assert b"\n" not in batch.replace(b"\r\n", b"")
-        for name in names - {"README.md", "Build-Installer.cmd", "build.bat"}:
+        for name in names - {"README.md", "build.bat"}:
             assert archive.read("hearkey-1/" + name) == (ROOT / name).read_bytes()
         for name in ("LICENSE", "THIRD_PARTY"):
             assert archive.read("hearkey-1/" + name + ".md") == (site / (name + ".txt")).read_bytes()

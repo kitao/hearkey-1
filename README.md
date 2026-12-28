@@ -12,12 +12,12 @@ HearKey-1 is an ear training app for the M-VAVE FM-1 synthesizer. Learn to play 
 
 ## Install on the FM-1
 
-[Download HearKey-1 with the FM-1 SDK](https://kitao.dev/hearkey-1/source.zip) for 64-bit Windows. This version replaces the FM-1 firmware and has not been tested on hardware.
+[Download HearKey-1 0.8.0](https://github.com/kitao/hearkey-1/releases/download/v0.8.0/HearKey-1-Installer.html). Installing the app replaces the software on your FM-1.
 
-1. Back up projects, sounds and samples separately in the [M-VAVE Workbench](https://open.m-vave.com/fm1-workbench). Keep a way to restore your current firmware.
-2. Install [JieLi 2.5.3](https://github.com/m-vave/fm1_open/blob/4c7496daac04a95ff10d1afdcc8f9ead2dbabc41/README.md#build), unzip HearKey-1 and run **Build-Installer.cmd** to create **HearKey-1.html**.
-3. Open that file in Chrome or Edge. Connect the FM-1 by USB, select **Device update** → **Connect device** and allow MIDI access.
-4. Verify the device and backup, then select **Start update**. Keep power and USB connected through the sample check. Stop if asked to force flash.
+1. Back up your projects, sounds and samples separately in the [M-VAVE Workbench](https://open.m-vave.com/fm1-workbench). Keep a copy of your current firmware.
+2. Open **HearKey-1-Installer.html** in Chrome or Edge. Turn on the FM-1 and connect it by USB.
+3. Select **Device update** → **Connect device** and allow MIDI access.
+4. Check the device name, confirm your backup and select **Start update**. Keep the power on and the USB cable connected until the sample check finishes. Stop if asked to force flash.
 
 **Recovery.** Under **Recovery & force update**, **Restore original V15** resets sounds and may erase projects and samples.
 

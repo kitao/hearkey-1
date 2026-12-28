@@ -38,7 +38,7 @@ def introduction():
 
     # Only the short installation section is shared with the README.
     text = html.escape(installation())
-    toolchain, = re.findall(r"\[JieLi 2.5.3\]\((https://[^)]+)\)", text)
+    installer, = re.findall(r"\[Download HearKey-1 [^\]]+\]\((https://github\.com/kitao/hearkey-1/releases/download/[^)]+)\)", text)
     text = re.sub(r"\*\*(.*?)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"\[(.*?)\]\((https://[^)]+)\)", r'<a href="\2">\1</a>', text)
     warning, steps, recovery = text.replace(SOURCE_LINK, "source.zip").split("\n\n")
@@ -51,7 +51,7 @@ def introduction():
     for key, value in {
         "description": html.escape(description),
         "badges": badges,
-        "toolchain": toolchain,
+        "installer": installer,
         "installation": f"<p>{warning}</p><ol>{''.join(items)}</ol><p>{recovery}</p>",
     }.items():
         page = page.replace("{{" + key + "}}", value)
@@ -63,7 +63,7 @@ def introduction():
 def source_files():
     # Keep history, local tools, private instructions and review data out of the archive.
     yield from ("LICENSE.md", "THIRD_PARTY.md", "build.bat", "tools/build_web.py",
-                "tools/Build-Web.ps1", "tools/Generate-Factory-DX7.mjs", "sdk/manifest.json")
+                "tools/build_fm1.py", "tools/unpack.c", "tools/Build-Web.ps1", "tools/Generate-Factory-DX7.mjs", "sdk/manifest.json")
     for name in json.loads(read("sdk/manifest.json"))["files"]:
         if not name.startswith("sdk/"):
             raise ValueError(name)
@@ -89,12 +89,10 @@ def build(output):
         with ZipFile(output / "source.zip", "w") as archive:
             instructions = read("curriculum/build.md").decode()
             browser = instructions.split("## Run it in a browser\n", 1)[1].split("\n## ", 1)[0]
+            instrument = instructions.split("## The instrument\n", 1)[1]
             guide = ("# HearKey-1\n\n## Install on the FM-1\n\n" + installation() +
-                     "\n\n## Run it in a browser\n" + browser +
+                     "\n\n## Run it in a browser\n" + browser + "\n## The instrument\n" + instrument +
                      f"\nOn kitao.dev the Workbench source link points to {SOURCE_LINK}.\n")
-            launcher = read("tools/Build-Installer.cmd").decode().splitlines()
-            archive.writestr(ZipInfo("hearkey-1/Build-Installer.cmd"),
-                             "\r\n".join(launcher) + "\r\n", compress_type=ZIP_DEFLATED)
             archive.writestr(ZipInfo("hearkey-1/README.md"), guide, compress_type=ZIP_DEFLATED)
             for name in sorted(source_files()):
                 info = ZipInfo("hearkey-1/" + name)

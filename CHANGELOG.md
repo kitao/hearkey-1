@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.0 (unreleased)
+## 0.8.0 (2026-12-28)
 
 Standalone ear training for the FM-1, with the manufacturer's Web Workbench for reference.
 
@@ -26,4 +26,4 @@ Standalone ear training for the FM-1, with the manufacturer's Web Workbench for 
 - The computer key map covers all 27 keys. SEL repeats the comparison note with the instrument of the part to play.
 - The Web panel announces the selected lesson, the part to play, the result and the remaining hearts. The next question clears the previous result.
 - The first lessons show how the choices grow from three notes to five and then all seven. Single-note examples and the first four correct answers let the learner hear the attack just before the backing. Examples name the part to listen for and introduce the direction of two-note answers. A single-note correction plays the target instrument alone. The confirmation shows your answer. On small touchscreens the display comes back into view after the last finger lifts.
-- One HTML file with the firmware, the sounds and the panel of the FM-1. It works without a network and keeps your progress.
+- The downloadable installer includes the FM-1 app, the Web version and the original V15 recovery image. It works offline.

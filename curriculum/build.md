@@ -1,6 +1,6 @@
 # Building and testing
 
-HearKey-1 is designed to run on the physical FM-1. The following build is a reference for the [instrument](#the-instrument). Verify physical operation separately after Web acceptance.
+HearKey-1 is designed to run on the physical FM-1. The following build is a reference for the [instrument](#the-instrument).
 
 ## Run it in a browser
 
@@ -30,6 +30,4 @@ This checks that the page is the Workbench as the manufacturer has published it.
 
 The program is made for the FM-1 and follows the structure of the [FM1 Open SDK](https://github.com/m-vave/fm1_open) at commit `4c7496daac04a95ff10d1afdcc8f9ead2dbabc41`. It adds `app/hearkey`, `web/hearkey`, `tests`, `tools/build_web.py` and `curriculum`. It replaces `app/screen.c`, mixes its cues in `app/audio_output.c`, reads quick strokes of the keys more carefully in `app/board`, and has a product number of its own in `app/version.h`.
 
-`build.bat` is the SDK's own build for Windows. It needs the toolchain that the [README of the SDK](https://github.com/m-vave/fm1_open/blob/4c7496daac04a95ff10d1afdcc8f9ead2dbabc41/README.md) names. Where its messages point to README.md, they mean that one.
-
-This version has not yet been built for the instrument or tried on it. That begins after the Web version has been accepted. Before a first installation, back up your projects and voices with the [manufacturer's Workbench](https://open.m-vave.com/fm1-workbench).
+To build the USB installer, set `PI32_BIN` to the bin directory of [PI32V2 LLVM 23.1.7-2](https://github.com/jvitkauskas/pi32v2-llvm/releases/tag/pi32v2-23.1.7-2). With Node.js, PowerShell 7 (`pwsh`) and the Web toolchain above on the path, run `python3 tools/build_fm1.py`. It writes `build/HearKey-1-Installer.html`. The release uses macOS on Apple silicon.
