@@ -22,7 +22,7 @@ SOURCES = ("app", "web", "third_party/synth")
 # The first header of a name counts. The browser has its own sampledrum.h.
 INCLUDES = ("web/engine", "web/synth", "third_party/synth", "sdk/include", "app/synth", "app")
 SOURCE_URL = "https://github.com/kitao/hearkey-1"
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 
 # The words of the Workbench that would be wrong here.
 WORDS = {

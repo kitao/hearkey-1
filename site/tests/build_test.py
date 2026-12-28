@@ -52,10 +52,12 @@ def check_site(site):
     assert "<footer" not in text
     links = text.split('<section id="links"', 1)[1].split("</section>", 1)[0]
     assert "Resources" in links and "関連リンク" in links
+    assert "Credits" in links and "クレジット" in links
     assert links.count("<li>") == 3
     assert Page(links).links == [build_web.SOURCE_URL, "LICENSE.txt", "THIRD_PARTY.txt"]
     url = f"{build_web.SOURCE_URL}/releases/download/v{build_web.VERSION}/HearKey-1-Installer.html"
     assert page.links.count(url) == 2
+    assert text.count(f"HearKey-1 {build_web.VERSION}") == 2
     assert "Build-Installer.cmd" not in text
     assert (site / "panel.png").read_bytes() == (ROOT / "curriculum/panel.png").read_bytes()
     for name in ("LICENSE", "THIRD_PARTY"):

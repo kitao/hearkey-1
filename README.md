@@ -13,7 +13,7 @@ HearKey-1 is an ear training app for the M-VAVE FM-1 synthesizer. Learn to play 
 
 ## Installation
 
-[Download HearKey-1 0.8.0](https://github.com/kitao/hearkey-1/releases/download/v0.8.0/HearKey-1-Installer.html). Installing the app replaces the software on your FM-1.
+[Download HearKey-1 0.8.1](https://github.com/kitao/hearkey-1/releases/download/v0.8.1/HearKey-1-Installer.html). Installing the app replaces the software on your FM-1.
 
 1. Back up your projects, sounds and samples separately in the [M-VAVE Workbench](https://open.m-vave.com/fm1-workbench). Keep a copy of your current firmware.
 2. Open **HearKey-1-Installer.html** in Chrome or Edge. Turn on the FM-1 and connect it by USB.

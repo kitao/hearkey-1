@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.1 (2026-12-29)
+
+The FM-1 app and all 465 lessons are unchanged. If you installed 0.8.0, you do not need to update your FM-1.
+
+- Try HearKey-1 directly on the [project page](https://kitao.dev/hearkey-1/#play). The simulator uses the original FM-1 panel layout and controls.
+- The installation steps and download follow the simulator. The source code, license and credits are together at the end of the page.
+- The [guide](curriculum/guide.md) distinguishes the online simulator from the offline Workbench and its keyboard shortcuts.
+
 ## 0.8.0 (2026-12-28)
 
 Standalone ear training for the FM-1, with the manufacturer's Web Workbench for reference.

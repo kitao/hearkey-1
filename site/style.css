@@ -145,13 +145,12 @@ h2 {
   text-wrap: pretty;
 }
 
-.name {
-  white-space: nowrap;
-}
-
-#installation strong {
-  display: inline-block;
-  max-width: 100%;
+@media (min-width: 20em) {
+  .name,
+  #installation strong,
+  #installation li a {
+    white-space: nowrap;
+  }
 }
 
 #installation:focus-visible {

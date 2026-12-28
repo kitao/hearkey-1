@@ -6,7 +6,7 @@ import re
 import shutil
 from tempfile import TemporaryDirectory
 
-from build_web import SOURCE_URL, assemble_page, compile_firmware
+from build_web import SOURCE_URL, VERSION, assemble_page, compile_firmware
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -30,7 +30,9 @@ def introduction(instrument):
         raise ValueError("Review the support links in README.md")
 
     text = html.escape("\n\n".join(parts[install + 1:install + 4]))
-    installer, = re.findall(r"\[Download HearKey-1 [^\]]+\]\((https://github\.com/kitao/hearkey-1/releases/download/[^)]+)\)", text)
+    installer = f"{SOURCE_URL}/releases/download/v{VERSION}/HearKey-1-Installer.html"
+    if not text.startswith(f"[Download HearKey-1 {VERSION}]({installer})"):
+        raise ValueError("Check the installer version and download link in README.md")
     text = re.sub(r"\*\*(.*?)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"\[(.*?)\]\((https://[^)]+)\)", r'<a href="\2">\1</a>', text)
     warning, steps, recovery = text.split("\n\n")
@@ -45,6 +47,7 @@ def introduction(instrument):
         "badges": badges,
         "repository": SOURCE_URL,
         "installer": installer,
+        "version": VERSION,
         "installation": f"<p>{warning}</p><ol>{''.join(items)}</ol><p>{recovery}</p>",
     }.items():
         page = page.replace("{{" + key + "}}", value)

@@ -108,7 +108,11 @@ Try a few lessons a day. To check what you can do outside the course, take a rec
 
 **Unsaved changes** means the browser could not keep your progress. You can still practise. If you reload or close this page while the warning is visible, your latest answers will be lost.
 
-In the browser you see the manufacturer's emulator of the FM-1. Drag a knob up or down, or turn the wheel over it. **Space** is PLAY and **Esc** is HOME. On a fresh page, use **Shift+Tab** to reach **SEL** and the **OCT** buttons from the end of the panel. Enter or Space operates the focused control. On small screens, scroll sideways to reach the rest of the panel. In landscape you may need to scroll down to the keys.
+In the [Web Simulator](https://kitao.dev/hearkey-1/#play), press **PLAY** to start a lesson and **HOME** to return to the lesson list. Drag a knob up or down, or turn the wheel over it. On small screens, scroll sideways within the panel to reach the other controls.
+
+### Offline Workbench
+
+The downloaded installer also runs the simulator offline. In this version, **Esc** returns to the lesson list and holding **Space** holds PLAY. Press Enter or Space to operate a focused control.
 
 The map below the panel follows the two rows of piano keys. It shows the computer key and its note, including the octave. At the starting octave **B** plays middle C. To go up from E4 to A4, play **M** then **/**. The lower A on **C** would go down. The shortcuts use the physical positions on a US keyboard.
 
