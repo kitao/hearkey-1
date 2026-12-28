@@ -40,6 +40,7 @@ def check_site(site):
     order = ["play", "play-heading", "instrument", "sim-screen", "installation"]
     assert [name for name in page.ids if name in order] == order
     assert '<section id="play"' in text and 'src="instrument.js"' in text
+    assert "Computer keys use US positions" not in text
     assert "preview-play" not in page.ids
     assert "Web Simulator" in text and "Webシミュレーター" in text
     assert "465 lessons" in text and "465レッスン" in text
@@ -64,6 +65,10 @@ def check_site(site):
     for style in re.findall(r"<style>(.*?)</style>", template, re.S):
         assert style.replace(":root", "&") in css
     scripts = (site / "instrument.js").read_text()
+    # The SDK owns keyboard input, including Space and Escape.
+    sdk = (ROOT / "sdk/Simulator.js").read_text()
+    assert "computer-keys" not in scripts and "aria-keyshortcuts" not in scripts
+    assert scripts.count("window.addEventListener('keydown'") == sdk.count("window.addEventListener('keydown'")
     assert "FM1_PACKAGE = null;" in scripts and "checkpoint trial" not in scripts
     firmware = (ROOT / "build/hearkey-1.wasm").read_bytes()
     assert build_web.describe(firmware) in scripts

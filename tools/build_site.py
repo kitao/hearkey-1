@@ -68,7 +68,7 @@ def build(output):
     # Keep the reviewed Workbench and its key handlers in the page's own document.
     # Scope its styles to the instrument so the SDK cannot restyle the site.
     with chdir(ROOT):
-        page = assemble_page(compile_firmware(False), False)
+        page = assemble_page(compile_firmware(False), False, standalone=False)
     head, body = page.split("<main>")
     panel, tail = body.split("</main>")
     styles = re.findall(r"<style>(.*?)</style>", head, re.S)

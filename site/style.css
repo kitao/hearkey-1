@@ -121,20 +121,11 @@ footer {
   color: var(--muted);
   font-size: 0.9375rem;
 }
-#instrument .site-header {
-  display: none;
-}
-#instrument .device-scroll #computer-keys {
-  width: auto;
-}
-#instrument .device-scroll #computer-keys kbd {
-  margin-right: 2px;
-  width: 16px;
-}
+#instrument .site-header,
+#instrument .performance-stage .sim-toolbar,
+#instrument .panel-caption,
 #instrument #panel-scroll {
-  margin: 0 0 4px;
-  color: #acb9bc;
-  font-size: 13px;
+  display: none;
 }
 #installation {
   overflow-wrap: anywhere;

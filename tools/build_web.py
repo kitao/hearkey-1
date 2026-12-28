@@ -1,7 +1,7 @@
 """Compile the firmware for the browser and put it into the Workbench of the manufacturer.
 
 The page is sdk/Update.html.in with the scripts of the SDK, as tools/Build-Web.ps1 makes it.
-They stay as they are. HearKey-1 only adds web/hearkey/workbench.css and workbench.js.
+Keep the SDK intact. Only the standalone page includes the offline input aids.
 
 Needs Python 3.10 and an activated Emscripten SDK. See curriculum/build.md.
 """
@@ -28,9 +28,6 @@ VERSION = "0.8.0"
 WORDS = {
     "<title>FM1 工作台</title>": "<title>HearKey-1</title>",
     "<h1>工作台</h1>": "<h1>HearKey-1</h1>",
-    "<span>旋钮可拖动或滚轮调节，LCD 数值可点击编辑。</span>":
-        "<span>Computer keys use US positions. Space plays. Esc returns home. "
-        "After Tab, Enter or Space uses the focused control. Drag or scroll a knob.</span>",
     '<a href="#manual-panel">操作说明</a>': "",
     "浏览器未允许保存本地存档；请导出项目文件保留编辑。":
         "Unsaved changes. Reloading will lose them.",
@@ -68,7 +65,7 @@ def describe(firmware):
         "sample_bank": "synthesized-demo", "data": base64.b64encode(firmware).decode()})
 
 
-def assemble_page(firmware, trial):
+def assemble_page(firmware, trial, *, standalone=True):
     page = read("sdk/Update.html.in")
     for old, new in WORDS.items():
         page = replace_once(page, old, new)
@@ -82,8 +79,17 @@ def assemble_page(firmware, trial):
     panel["COLORS"] = {name: int(colors[name], 16) for name in ("QUIET", "ACCENT", "CAUTION", "PITCH")}
     panel["TRIAL"] = trial
     sdk = read("sdk/Simulator.js")
-    codes = re.search(r"const keyCodes=\[([^\]]+)\]", sdk)
-    panel["KEYS"] = re.findall(r"'(\w+)'", codes[1])
+    caption = ""
+    aids = ""
+    if standalone:
+        caption = ("Computer keys use US positions. Space plays. Esc returns home. "
+                   "After Tab, Enter or Space uses the focused control. Drag or scroll a knob.")
+        codes = re.search(r"const keyCodes=\[([^\]]+)\]", sdk)
+        keys = re.findall(r"'(\w+)'", codes[1])
+        aids = replace_once(read("web/hearkey/standalone.js"), "/*KEYS*/", json.dumps(keys))
+    page = replace_once(page, "<span>旋钮可拖动或滚轮调节，LCD 数值可点击编辑。</span>",
+                        f"<span>{caption}</span>" if caption else "")
+    script = replace_once(script, "/*STANDALONE*/", aids)
     script = replace_once(script, "/*PANEL*/", json.dumps(panel))
     simulator = sdk + "\n" + script
     if trial:
