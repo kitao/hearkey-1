@@ -56,6 +56,19 @@ def check_site(site):
     assert links.count("<li>") == 3
     assert Page(links).links == [build_web.SOURCE_URL, "LICENSE.txt", "THIRD_PARTY.txt"]
     url = f"{build_web.SOURCE_URL}/releases/download/v{build_web.VERSION}/HearKey-1-Installer.html"
+    readme = (ROOT / "README.md").read_text()
+    assert "[▸ Website](https://kitao.dev/hearkey-1/)" in readme
+    assert "(curriculum/panel.png)](https://kitao.dev/hearkey-1/)" in readme
+    assert "/releases/download/" not in readme
+    install = text.split('<section id="installation"', 1)[1].split("</section>", 1)[0]
+    instructions = re.findall(r"<ol>(.*?)</ol>", install, re.S)
+    assert len(instructions) == 2
+    for steps in instructions:
+        assert Page(steps).links == ["https://open.m-vave.com/fm1-workbench", url]
+        controls = ["USB", "Workbench", "HearKey-1-Installer.html", "Device update",
+                    "Connect device", "Force flash", "Start update"]
+        positions = [steps.index(label) for label in controls]
+        assert positions == sorted(positions)
     assert page.links.count(url) == 2
     assert text.count(f"HearKey-1 {build_web.VERSION}") == 2
     assert "Build-Installer.cmd" not in text

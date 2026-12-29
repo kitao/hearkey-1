@@ -20,35 +20,20 @@ def read(path):
 
 
 def introduction(instrument):
-    parts = read("README.md").decode().split("\n\n")
-    install = parts.index("## Installation")
-    intro = parts[:install]
+    intro = read("README.md").decode().split("\n\n")
     description, = (p for p in intro if p.startswith("HearKey-1 is "))
     badges, = (p for p in intro if p.startswith('<div class="badges"'))
     if len(re.findall(r'<a href="https://', badges)) != 4 or re.search(
             r'<(?!/?(?:div|a|img)\b)|\bon\w+\s*=|(?:href|src)="(?!https://)', badges, re.I):
         raise ValueError("Review the support links in README.md")
 
-    text = html.escape("\n\n".join(parts[install + 1:install + 4]))
-    installer = f"{SOURCE_URL}/releases/download/v{VERSION}/HearKey-1-Installer.html"
-    if not text.startswith(f"[Download HearKey-1 {VERSION}]({installer})"):
-        raise ValueError("Check the installer version and download link in README.md")
-    text = re.sub(r"\*\*(.*?)\*\*", r"<strong>\1</strong>", text)
-    text = re.sub(r"\[(.*?)\]\((https://[^)]+)\)", r'<a href="\2">\1</a>', text)
-    warning, steps, recovery = text.split("\n\n")
-    items = []
-    for n, line in enumerate(steps.splitlines(), 1):
-        if not line.startswith(f"{n}. "):
-            raise ValueError("Expected numbered installation steps")
-        items.append(f"<li>{line.split('. ', 1)[1]}</li>")
     page = read("site/index.html").decode()
     for key, value in {
         "description": html.escape(description),
         "badges": badges,
         "repository": SOURCE_URL,
-        "installer": installer,
+        "installer": f"{SOURCE_URL}/releases/download/v{VERSION}/HearKey-1-Installer.html",
         "version": VERSION,
-        "installation": f"<p>{warning}</p><ol>{''.join(items)}</ol><p>{recovery}</p>",
     }.items():
         page = page.replace("{{" + key + "}}", value)
     if page.count("{{instrument}}") != 1:

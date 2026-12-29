@@ -56,34 +56,59 @@
       <section id="installation" tabindex="-1">
         <div lang="en">
           <h2>Installation</h2>
-          {{installation}}
+          <p>Installing HearKey-1 replaces the software on your FM-1.</p>
+          <ol>
+            <li>Turn on your FM-1 and connect it to your computer by USB.</li>
+            <li>
+              Back up your projects, sounds and samples separately in the
+              <a href="https://open.m-vave.com/fm1-workbench">M-VAVE Workbench</a>.
+              Keep a copy of your current firmware.
+            </li>
+            <li>
+              <a href="{{installer}}">Download HearKey-1 {{version}}</a> and open
+              <strong>HearKey-1-Installer.html</strong> in Chrome or Edge.
+            </li>
+            <li>
+              Select <strong>Device update</strong> → <strong>Connect device</strong> and allow MIDI access.
+              Stop if prompted to use <strong>Force flash</strong>.
+            </li>
+            <li>Verify the device name and check the box to confirm your backup.</li>
+            <li>
+              Select <strong>Start update</strong>. Keep the FM-1 on and connected until the sample check finishes.
+            </li>
+          </ol>
+          <h3>Restoring the original software</h3>
+          <p>
+            Select <strong>Recovery &amp; force update</strong> → <strong>Restore original V15</strong>
+            to restore the original software and factory sounds. This may erase projects and samples.
+          </p>
         </div>
         <div lang="ja">
           <h2>FM-1へのインストール方法</h2>
-          <p>
-            <a href="{{installer}}"><span class="name">HearKey-1 {{version}}</span>をダウンロード</a
-            >。FM-1本体のソフトウェアが置き換わります。
-          </p>
+          <p>FM-1本体のソフトウェアがHearKey-1に置き換わります。</p>
           <ol>
+            <li>FM-1の電源を入れ、パソコンにUSBで接続します。</li>
             <li>
               <a href="https://open.m-vave.com/fm1-workbench">M-VAVEのWorkbench</a
-              >でプロジェクト、音色、サンプルを個別にバックアップし、今のファームウェアに戻す手段を用意します。
+              >でプロジェクト、音色、サンプルを個別にバックアップします。現在のファームウェアも保管します。
             </li>
             <li>
-              <strong>HearKey-1-Installer.html</strong>をChromeかEdgeで開きます。FM-1の電源を入れ、USBで接続します。
+              <a href="{{installer}}">HearKey-1 {{version}}をダウンロード</a>し、<strong>HearKey-1-Installer.html</strong
+              >をChromeかEdgeで開きます。
             </li>
             <li>
-              <strong>Device update</strong> → <strong>Connect device</strong>を選び、MIDIへのアクセスを許可します。
+              <strong>Device update</strong> → <strong>Connect device</strong
+              >を選び、MIDI接続を許可します。<strong>Force flash</strong>を求められたら中止します。
             </li>
+            <li>機種名を確認し、バックアップ済みの欄にチェックを入れます。</li>
             <li>
-              機種名とバックアップを確認し、<strong>Start update</strong
-              >を押します。サンプルの確認が終わるまで電源とUSBをつないだままにします。強制書き込みを求められたら中止してください。
+              <strong>Start update</strong>を押します。サンプルの確認が終わるまで電源とUSBをつないだままにします。
             </li>
           </ol>
+          <h3>標準ソフトへの復旧</h3>
           <p>
-            <strong>復旧</strong>　<strong>Recovery &amp; force update</strong>の<strong
-              >Restore original V15</strong
-            >で工場出荷時の音色に戻ります。プロジェクトやサンプルが消えることがあります。
+            <strong>Recovery &amp; force update</strong> → <strong>Restore original V15</strong
+            >で標準ソフトと工場出荷時の音色に戻せます。プロジェクトやサンプルが消えることがあります。
           </p>
         </div>
       </section>

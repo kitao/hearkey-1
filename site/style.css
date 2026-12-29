@@ -118,6 +118,11 @@ h2 {
   line-height: 1.4;
 }
 
+#installation h3 {
+  margin: 24px 0 8px;
+  font-size: 1rem;
+}
+
 #play > p,
 #installation p {
   margin: 0;
