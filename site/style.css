@@ -7,6 +7,9 @@
   background: #121518;
   --accent: #aae4c8;
   --muted: #acb9bc;
+  --display: #8bbfc9;
+  --control: #bfb9e4;
+  --rule: #343e45;
 }
 
 body {
@@ -114,13 +117,15 @@ main > section {
 
 h2 {
   margin: 0 0 16px;
-  font-size: clamp(1.125rem, 4vw, 1.4rem);
+  font-size: clamp(1.25rem, 4vw, 1.4rem);
   line-height: 1.4;
 }
 
 #installation h3 {
-  margin: 24px 0 8px;
-  font-size: 1rem;
+  margin: 28px 0 8px;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 
 #play > p,
@@ -128,9 +133,21 @@ h2 {
   margin: 0;
 }
 
-.intro,
-.preview {
+.intro {
   text-wrap: balance;
+}
+
+@media (min-width: 42em) {
+  .scroll-hint {
+    display: none;
+  }
+}
+
+.intro:lang(ja),
+#play-heading :lang(ja),
+.preview:lang(ja),
+#installation > [lang="ja"] {
+  text-autospace: ideograph-alpha ideograph-numeric;
 }
 
 #installation a,
@@ -151,10 +168,92 @@ h2 {
 }
 
 @media (min-width: 20em) {
-  .name,
-  #installation strong:not(.wrap),
-  #installation li a {
+  .name {
     white-space: nowrap;
+  }
+}
+
+#installation ol > li {
+  margin-block: 14px;
+}
+
+#installation :is(li, dd) p {
+  margin-top: 8px;
+}
+
+#installation :is(dt, samp) {
+  color: var(--display);
+  font: inherit;
+  font-weight: 500;
+}
+
+.preview kbd,
+#installation kbd {
+  color: var(--control);
+  font: inherit;
+  font-weight: 500;
+}
+
+#installation .path {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+
+@media (min-width: 23em) {
+  #installation kbd {
+    white-space: nowrap;
+  }
+}
+
+.preview kbd:lang(ja),
+#installation kbd:lang(ja) {
+  margin-inline: 0.12em;
+}
+
+#installation kbd:first-child:lang(ja) {
+  margin-inline-start: 0;
+}
+
+#installation dl {
+  margin: 12px 0 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+#installation dt {
+  border-top: 1px solid var(--rule);
+  padding: 12px 0 4px;
+  text-wrap: balance;
+}
+
+#installation dt:lang(ja) {
+  text-indent: -0.5em;
+}
+
+#installation dd {
+  margin: 0;
+  padding-bottom: 12px;
+}
+
+@media (min-width: 48em) {
+  #installation dl {
+    display: grid;
+    grid-template-columns: 16rem 1fr;
+    font-size: 0.9375rem;
+    line-height: 1.65;
+  }
+
+  #installation dt,
+  #installation dd {
+    padding-block: 12px;
+  }
+
+  #installation dt {
+    padding-right: 16px;
+  }
+
+  #installation dd {
+    border-top: 1px solid var(--rule);
   }
 }
 
@@ -163,17 +262,16 @@ h2 {
   outline-offset: 8px;
 }
 
-ol,
-#links ul {
-  margin: 16px 0;
+:is(#installation, #links) :is(ol, ul) {
+  margin: 12px 0;
   padding-left: 1.6em;
 }
 
-li {
+:is(#installation, #links) li {
   padding-left: 0.25em;
-  margin-block: 12px;
+  margin-block: 8px;
 }
 
-li::marker {
+:is(#installation, #links) li::marker {
   color: var(--muted);
 }

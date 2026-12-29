@@ -1,5 +1,4 @@
 """Check what readers can try, install and open from the published page."""
-from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 import hashlib
@@ -7,6 +6,7 @@ import json
 import re
 import sys
 from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -29,22 +29,104 @@ class Page(HTMLParser):
             self.links.append(attributes.get("href"))
 
 
-def check_installation(section, url):
-    connect, original, update, recovery = section.split("<h3>")
-    assert Page(connect).links == ["https://open.m-vave.com/fm1-workbench", url]
-    assert connect.index("USB") < connect.index("Workbench") < connect.index("HearKey-1-Installer.html")
-    assert "This version is already installed" in connect
-    assert "Ready to update" in update
-    assert "128" in recovery
+def check_installation(page, lang, url):
+    def in_order(body, *items):
+        offset = 0
+        for item in items:
+            offset = body.index(item, offset) + len(item)
 
-    def labels(block):
-        return [unescape(label) for label in re.findall(r"<strong\b[^>]*>([^<]+)</strong\s*>", block)]
+    def content(element):
+        return "".join(element.itertext()).strip()
 
-    assert labels(connect) == ["HearKey-1-Installer.html", "Device update", "Connect device"]
-    assert labels(original) == ["FM-1_015", "Enable force flash and reconnect", "Force flash"]
-    assert labels(update) == ["Start update"]
-    assert labels(recovery) == ["Device update", "Recovery & force update", "Restore original V15",
-                                "Connect device", "Install original V15"]
+    def options(step, labels):
+        # Only the text shown by the installer belongs in a condition label.
+        entries = step.find("dl")
+        assert [child.tag for child in entries] == ["dt", "dd"] * len(labels)
+        left, right = "［］" if lang == "ja" else "[]"
+        assert [content(dt) for dt in entries.findall("dt")] == [left + label + right for label in labels]
+        return [content(dd) for dd in entries.findall("dd")]
+
+    section = page.split('<section id="installation"', 1)[1].split("</section>", 1)[0]
+    body = section.split(f'<div lang="{lang}">', 1)[1].split("</div>", 1)[0]
+    guide = ElementTree.fromstring(f"<div>{body}</div>")
+    assert len(guide.findall("h2")) == 1 and "<details" not in body
+    assert [el.tag for el in guide] == [
+        "h2", "p", "ul", "h3", "ol", "h3", "p", "ol", "h3", "ol", "h3", "ol"
+    ]
+    intro, cautions = content(guide.find("p")), content(guide.find("ul"))
+    assert "USB" in intro and ("シンセサイザー" if lang == "ja" else "synthesizer") in intro
+    assert "V15" in cautions and "Ready to update" not in intro + cautions
+    assert ("編集した音色" if lang == "ja" else "edited sounds") in cautions
+    assert ("バックアップ" if lang == "ja" else "back up") in cautions
+    assert all(t not in intro + cautions for t in ("Open", "MIDI", "してください"))
+    assert "標準版" not in body and "機器ID" not in body
+    assert not re.search(r"\bID\b|手順\s*\d|\bsteps?\s*\d", body, re.I)
+
+    connect, backup, install, restore = guide.findall("ol")
+    assert [a.get("href") for a in connect.iter("a")] == [url]
+    download, usb, midi, status = connect.findall("li")
+    in_order(content(download), "HearKey-1-Installer.html", "Chrome", "Edge")
+    assert "USB" in content(usb)
+    in_order(content(midi), "Device update", "Connect device", "MIDI")
+    stock, ready, installed, failed = options(status, [
+        "Different firmware detected", "Ready to update", "This version is already installed", "Not connected"
+    ])
+    in_order(stock, "FM-1_015", "Enable force flash and reconnect", "FM-1_015")
+    exit_steps = ("タブを閉じ", "電源を切", "USB") if lang == "ja" else ("Close", "turn off", "USB")
+    in_order(stock, "FM-1_015", *exit_steps)
+    assert ("タブを閉じ" if lang == "ja" else "Close") in installed
+    in_order(failed, "Unsupported device or firmware.", "エラー" if lang == "ja" else "error", "Connect device")
+    assert not any(t in content(connect) for t in ("I have backed up", "Force flash", "Start update"))
+
+    # Backups require a different connection. Return to Device update before writing.
+    assert "Ready to update" in content(guide.findall("p")[1])
+    assert content(guide).count("Connect project library") == 1
+    library, save, reconnect = backup.findall("li")
+    in_order(content(library), "Projects & sounds", "Connect project library")
+    projects, tracks, voices, samples = options(save, [
+        "Device projects", "Track sounds", "128 independent DX7 voices", "8-slot sample bank"
+    ])
+    in_order(projects, "Back up current project", "Load this slot")
+    assert "Export track sound" in tracks
+    assert "Export this group as .syx" in voices
+    in_order(samples, "Read device sample bank", "Device samples read.", "Sample bank files", "Back up browser sample bank")
+    in_order(content(reconnect), "Device update", "Connect device", "Ready to update")
+
+    confirm, write = install.findall("li")
+    assert "I have backed up" in content(confirm)
+    assert ("すべて保存" if lang == "ja" else "saved everything") in content(confirm)
+    force, update = options(write, ["FM-1_015", "Ready to update"])
+    in_order(force, "Force flash", "警告" if lang == "ja" else "warning", "キャンセル" if lang == "ja" else "Cancel")
+    assert "Start update" in update
+    assert "USB" in content(write)
+    assert [content(t) for t in write.findall(".//samp")] == [
+        "HearKey-1 installed.",
+        "Update incomplete",
+    ]
+    assert [content(t) for t in restore.findall(".//samp")] == [
+        "FM-1_8960001", "Original V15 and all 128 factory voices restored.", "Update incomplete"
+    ]
+    controls = {content(label) for label in guide.iter("kbd")}
+    assert {"Connect device", "Start update", "Force flash", "Install original V15"} <= controls
+    assert not controls.intersection(content(label) for label in guide.iter("samp"))
+
+    assert "V15" in content(guide.findall("h3")[-1])
+    assert "Projects & sounds" not in content(restore)
+    open_file, select_v15, reconnect, confirm = map(content, restore.findall("li"))
+    in_order(open_file, "HearKey-1-Installer.html", "Chrome", "Edge", "USB")
+    in_order(select_v15, "Device update", "Recovery & force update", "Restore original V15")
+    in_order(reconnect, "Connect device", "MIDI")
+    in_order(confirm, "FM-1_8960001", "I have backed up", "Install original V15", "Original V15 and all 128 factory voices restored")
+    assert "USB" in confirm
+    in_order(confirm, "Update incomplete", "I have backed up", "Install original V15", "Restore factory voices")
+    in_order(content(write), "Update incomplete", "画面の案内" if lang == "ja" else "on-screen", "I have backed up")
+
+    # Compare the same step in both languages, allowing for different word order.
+    return [
+        [content(label).strip("[]［］").replace("キャンセル", "Cancel") for label in step.iter(role)]
+        for step in guide.iter() if step.tag in ("li", "dd", "p")
+        for role in ("dt", "kbd", "samp")
+    ]
 
 
 def check_site(site):
@@ -58,6 +140,7 @@ def check_site(site):
     assert len(set(page.ids)) == len(page.ids)
     order = ["play", "play-heading", "instrument", "sim-screen", "installation", "links", "links-heading"]
     assert [name for name in page.ids if name in order] == order
+    assert '<section id="restore"' not in text
     assert '<section id="play"' in text and 'src="instrument.js"' in text
     assert "Computer keys use US positions" not in text
     assert "preview-play" not in page.ids
@@ -79,10 +162,7 @@ def check_site(site):
     assert "[▸ Website](https://kitao.dev/hearkey-1/)" in readme
     assert "(curriculum/panel.png)](https://kitao.dev/hearkey-1/)" in readme
     assert "/releases/download/" not in readme
-    install = text.split('<section id="installation"', 1)[1].split("</section>", 1)[0]
-    for lang in ("en", "ja"):
-        section = install.split(f'<div lang="{lang}">', 1)[1].split("</div>", 1)[0]
-        check_installation(section, url)
+    assert check_installation(text, "en", url) == check_installation(text, "ja", url)
     assert page.links.count(url) == 2
     assert text.count(f"HearKey-1 {build_web.VERSION}") == 2
     assert "Build-Installer.cmd" not in text

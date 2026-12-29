@@ -9,6 +9,7 @@ import re
 import subprocess
 import zlib
 
+from installer import installer_page
 from build_web import VERSION, SOURCE_URL, assemble_page, compile_firmware, replace_once
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -278,7 +279,7 @@ def installer(identity, firmware):
     meta["stock"] = dict(
         package(stock, "FM-1_015", "M-VAVE Original V15", "V15", digest(stock)), kind="stock"
     )
-    page = assemble_page(compile_firmware(False), False)
+    page = installer_page(assemble_page(compile_firmware(False), False))
     page = replace_once(
         page,
         "const FM1_PACKAGE = null;",

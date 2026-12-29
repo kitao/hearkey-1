@@ -49,109 +49,166 @@
           <span lang="en">Web Simulator</span>
           <span lang="ja">Webシミュレーター</span>
         </h2>
-        <p class="preview" lang="en">Press PLAY on the right side of the panel to start a lesson.</p>
-        <p class="preview" lang="ja">パネル右側のPLAYを押すとレッスンが始まります。</p>
+        <p class="preview" lang="en"><span class="scroll-hint">Scroll the panel horizontally. </span>Press <kbd>PLAY</kbd> on the right to start a lesson.</p>
+        <p class="preview" lang="ja"><span class="scroll-hint">パネルを横にスクロールし、</span>右側の<kbd>PLAY</kbd>を押してレッスンを始めます。</p>
         <div id="instrument">{{instrument}}</div>
       </section>
       <section id="installation" tabindex="-1">
         <div lang="en">
-          <h2>Installation</h2>
-          <p>HearKey-1 replaces the software on your FM-1. Stop if you can’t back up data you want to keep.</p>
-          <ol>
-            <li>Turn on your FM-1 and connect it to your computer with a USB data cable. Disconnect any other FM-1.</li>
-            <li>
-              On Open or HearKey-1, back up projects, sounds and samples separately in
-              <a href="https://open.m-vave.com/fm1-workbench">M-VAVE Workbench</a>, then close Workbench.
-              Original V15 has no Open project library.
-            </li>
-            <li>
-              <a href="{{installer}}">Download HearKey-1 {{version}}</a> and open
-              <strong>HearKey-1-Installer.html</strong> in Chrome or Edge.
-            </li>
-            <li>Select <strong>Device update</strong> → <strong>Connect device</strong> and allow MIDI access.</li>
-          </ol>
+          <h2>Installing HearKey-1 on the FM-1</h2>
           <p>
-            “This version is already installed” means no update is needed. Stop if neither option below matches
-            your device. Keep the FM-1 on and connected until the update and sample check finish.
+            The installer replaces the FM-1’s software with <span class="name">HearKey-1</span> over USB.
+            The FM-1 then runs <span class="name">HearKey-1</span> on its own and no longer functions as a synthesizer.
           </p>
-          <h3>Installing from original V15</h3>
-          <p>
-            Proceed only if the device ID is <strong>FM-1_015</strong>.
-            Force flashing can erase data or prevent the FM-1 from starting.
-          </p>
+          <ul>
+            <li>Replacing the original software (V15) requires a force flash. If it fails, the FM-1 may not start.</li>
+            <li>The installer can’t back up sounds edited in V15. Restoring V15 overwrites edited sounds with the factory presets.</li>
+          </ul>
+          <h3>Connecting the FM-1</h3>
           <ol>
-            <li>Select <strong class="wrap">Enable force flash and reconnect</strong>. Check that the ID is still FM-1_015.</li>
             <li>
-              Check the backup box and select <strong>Force flash</strong>. Read the warning before confirming.
+              <a href="{{installer}}">Download the HearKey-1 {{version}} installer</a> and open
+              <span class="name">HearKey-1-Installer.html</span> in Chrome or Edge.
+            </li>
+            <li>Turn on the FM-1 and connect it to your computer with a USB data cable. Connect only one FM-1.</li>
+            <li>Select <kbd>Device update</kbd>&#160;→ <kbd>Connect device</kbd>. Allow MIDI access if prompted.</li>
+            <li>
+              Check the message below <kbd>Connect device</kbd>.
+              <dl>
+                <dt>[Different firmware detected]</dt>
+                <dd>
+                  If <samp class="name">FM-1_015</samp> appears above the button, select <kbd>Enable force flash and reconnect</kbd>. Check that <samp class="name">FM-1_015</samp> reappears.
+                  <p>If <samp class="name">FM-1_015</samp> is missing at either check, do not force flash. Close the tab, turn off the FM-1 and unplug the USB cable.</p>
+                </dd>
+                <dt>[Ready to update]</dt>
+                <dd>The FM-1 is connected. No force flash is needed.</dd>
+                <dt>[This version is already installed]</dt>
+                <dd>Close the installer tab.</dd>
+                <dt>[Not connected]</dt>
+                <dd>If the error is “<samp>Unsupported device or firmware.</samp>”, close the tab. Otherwise, resolve the error and select <kbd>Connect device</kbd> again.</dd>
+              </dl>
             </li>
           </ol>
-          <h3>Updating from Open or HearKey-1</h3>
+          <h3>Backing up data (optional)</h3>
+          <p>Only do this if you see “<samp>Ready to update</samp>” and have data to keep.</p>
           <ol>
-            <li>Check for “Ready to update”. Stop if prompted to force flash.</li>
-            <li>Check the backup box and select <strong>Start update</strong>.</li>
-          </ol>
-          <h3>Restoring original V15 from HearKey-1</h3>
-          <p>Back up your data first. Restoring V15 replaces all 128 sounds and may erase projects and samples.</p>
-          <ol>
+            <li>Select <kbd>Projects &amp; sounds</kbd>&#160;→ <kbd>Connect project library</kbd>.</li>
             <li>
-              In <strong>Device update</strong>, select <strong>Recovery &amp; force update</strong> →
-              <strong>Restore original V15</strong>.
+              Save the data you want to keep on your computer.
+              <dl>
+                <dt>[Device projects]</dt>
+                <dd>Select <kbd>Back up current project</kbd>. For other projects, use <kbd>Load this slot</kbd> to load each one before saving it.</dd>
+                <dt>[Track sounds]</dt>
+                <dd>Select a track and choose <kbd>Export track sound</kbd>.</dd>
+                <dt>[128 independent DX7 voices]</dt>
+                <dd>Select <kbd>Export this group as .syx</kbd> for each group you need.</dd>
+                <dt>[8-slot sample bank]</dt>
+                <dd>Select <kbd>Read device sample bank</kbd>. When “<samp>Device samples read.</samp>” appears, select <span class="path"><kbd>Sample bank files</kbd>&#160;→ <kbd>Back up browser sample bank</kbd>.</span></dd>
+              </dl>
             </li>
-            <li>Wait for the FM-1 to reconnect. If it wasn’t connected, select <strong>Connect device</strong>.</li>
+            <li>Select <kbd>Device update</kbd>&#160;→ <kbd>Connect device</kbd> to reconnect. Check that “<samp>Ready to update</samp>” reappears.</li>
+          </ol>
+          <h3>Installing HearKey-1</h3>
+          <ol>
+            <li>Check <kbd>I have backed up…</kbd> once you’ve saved everything you want to keep or if you have nothing to save.</li>
             <li>
-              Check the backup box again, select <strong>Install original V15</strong> and confirm.
-              Keep the FM-1 on and connected until all 128 factory sounds are restored.
+              Start writing with the button shown below.
+              <dl>
+                <dt>[FM-1_015]</dt>
+                <dd>Select <kbd>Force flash</kbd>. Confirm the warning to start writing, or select <kbd>Cancel</kbd>.</dd>
+                <dt>[Ready to update]</dt>
+                <dd>Select <kbd>Start update</kbd> to start writing immediately.</dd>
+              </dl>
+              Once writing starts, keep the tab open and the <span class="name">FM-1</span> powered on and connected by USB until you see “<samp class="name">HearKey-1 installed.</samp>”
+              <p>If you see “<samp>Update incomplete</samp>”, reconnect in the same tab and follow the on-screen instructions. Check <kbd>I have backed up…</kbd> again only if you need to resume writing.</p>
+            </li>
+          </ol>
+          <h3>Restoring the original software (V15)</h3>
+          <ol>
+            <li>Open <span class="name">HearKey-1-Installer.html</span> in Chrome or Edge. Turn on the <span class="name">FM-1</span> and connect only that device by USB.</li>
+            <li>Select <kbd>Device update</kbd>&#160;→ <kbd>Recovery &amp; force update</kbd>&#160;→ <kbd>Restore original V15</kbd>.</li>
+            <li>Select <kbd>Connect device</kbd>. Allow MIDI access if prompted.</li>
+            <li>
+              To restore from HearKey-1, verify that <samp class="name">FM-1_8960001</samp> appears above <kbd>Connect device</kbd>. Check <kbd>I have backed up…</kbd>, select <kbd>Install original V15</kbd> and confirm.
+              <p>Keep the tab open and the <span class="name">FM-1</span> powered on and connected by USB. “<samp>Original V15 and all 128 factory voices restored.</samp>” confirms the restore.</p>
+              <p>If you see “<samp>Update incomplete</samp>”, reconnect with V15 selected. Check <kbd>I have backed up…</kbd> again, select the button shown (<kbd>Install original V15</kbd> or <kbd>Restore factory voices</kbd>) and confirm.</p>
             </li>
           </ol>
         </div>
         <div lang="ja">
           <h2>FM-1へのインストール方法</h2>
-          <p>FM-1のソフトウェアが置き換わります。必要なデータを保存できない場合は中止してください。</p>
-          <ol>
-            <li>FM-1の電源を入れ、データ転送用のUSBケーブルでパソコンに1台だけ接続します。</li>
-            <li>
-              Open版・HearKey-1では、<a href="https://open.m-vave.com/fm1-workbench">M-VAVEのWorkbench</a
-              >でプロジェクト、音色、サンプルを個別にバックアップし、Workbenchを閉じます。標準V15にはOpen版のプロジェクト管理機能がありません。
-            </li>
-            <li>
-              <a href="{{installer}}">HearKey-1 {{version}}をダウンロード</a>し、<strong>HearKey-1-Installer.html</strong
-              >をChromeかEdgeで開きます。
-            </li>
-            <li>
-              <strong>Device update</strong>で<strong>Connect device</strong>を選び、MIDIへのアクセスを許可します。
-            </li>
-          </ol>
           <p>
-            「This version is already installed」なら更新は不要です。次のどちらにも該当しない場合は中止してください。更新とサンプルの確認が終わるまで、電源とUSBをつないだままにします。
+            USB接続でFM-1の本体ソフトウェアを<span class="name">HearKey-1</span>に書き換えます。書き換え後のFM-1は単体で<span class="name">HearKey-1</span>を実行し、シンセサイザーとしての機能を失います。
           </p>
-          <h3>標準V15からのインストール</h3>
-          <p>
-            接続先が<strong>FM-1_015</strong>のときだけ進めてください。強制書き込みでデータが消えたり、FM-1が起動しなくなったりするおそれがあります。
-          </p>
+          <ul>
+            <li>標準ソフトウェア（V15）からの移行には強制書き込みが必要です。失敗するとFM-1が起動しなくなるおそれがあります。</li>
+            <li><span class="name">HearKey-1</span>のインストーラーでは、V15で編集した音色をバックアップできません。V15に戻すと工場出荷時の音色で上書きされます。</li>
+          </ul>
+          <h3>FM-1の接続</h3>
           <ol>
+            <li><a href="{{installer}}">HearKey-1 {{version}}のインストーラー</a>をダウンロードし、<span class="name">HearKey-1-Installer.html</span>をChromeかEdgeで開きます。</li>
+            <li>FM-1の電源を入れ、データ転送用USBケーブルでPCに接続します（FM-1は1台のみ）。</li>
+            <li><kbd>Device update</kbd>&#160;→ <kbd>Connect device</kbd>を選び、MIDIへのアクセスを求められたら許可します。</li>
             <li>
-              <strong class="wrap">Enable force flash and reconnect</strong>を押し、再接続後もFM-1_015と表示されることを確認します。
-            </li>
-            <li>
-              バックアップの確認欄にチェックを入れ、<strong>Force flash</strong>を押します。警告を読んでから確定します。
+              <kbd>Connect device</kbd>の下の表示に応じて操作します。
+              <dl>
+                <dt>［Different firmware detected］</dt>
+                <dd>
+                  ボタンの上に<samp class="name">FM-1_015</samp>と表示されたら、<kbd>Enable force flash and reconnect</kbd>を押します。再接続後も<samp class="name">FM-1_015</samp>と表示されることを確認します。
+                  <p>接続時または再接続時に<samp class="name">FM-1_015</samp>の表示がなければ、強制書き込みはせず、タブを閉じてFM-1の電源を切り、USBケーブルを抜きます。</p>
+                </dd>
+                <dt>［Ready to update］</dt>
+                <dd>接続完了です。強制書き込みは不要です。</dd>
+                <dt>［This version is already installed］</dt>
+                <dd>インストール済みです。インストーラーのタブを閉じます。</dd>
+                <dt>［Not connected］</dt>
+                <dd>「<samp>Unsupported device or firmware.</samp>」なら非対応のためタブを閉じます。その他のエラーは原因を解消してから<kbd>Connect device</kbd>をもう一度押します。</dd>
+              </dl>
             </li>
           </ol>
-          <h3>Open版・HearKey-1からの更新</h3>
+          <h3>データのバックアップ（任意）</h3>
+          <p>「<samp>Ready to update</samp>」と表示され、残したいデータがあるときだけ行います。</p>
           <ol>
-            <li>「Ready to update」の表示を確認します。強制書き込みを求められたら中止してください。</li>
-            <li>バックアップの確認欄にチェックを入れ、<strong>Start update</strong>を押します。</li>
-          </ol>
-          <h3>HearKey-1から標準V15に戻す方法</h3>
-          <p>先にバックアップしてください。全128音色が上書きされ、プロジェクトやサンプルも消える場合があります。</p>
-          <ol>
+            <li><kbd>Projects &amp; sounds</kbd>&#160;→ <kbd>Connect project library</kbd>を選びます。</li>
             <li>
-              <strong>Device update</strong>で<strong>Recovery &amp; force update</strong> →
-              <strong>Restore original V15</strong>を選びます。
+              残したいデータをPCに保存します。
+              <dl>
+                <dt>［Device projects］</dt>
+                <dd><kbd>Back up current project</kbd>で現在のプロジェクトを保存します。ほかのプロジェクトは<kbd>Load this slot</kbd>でひとつずつ読み込んで保存します。</dd>
+                <dt>［Track sounds］</dt>
+                <dd>トラックを選び、<kbd>Export track sound</kbd>を押します。</dd>
+                <dt>［128 independent DX7 voices］</dt>
+                <dd>音色のグループごとに<kbd>Export this group as .syx</kbd>を押します。</dd>
+                <dt>［8-slot sample bank］</dt>
+                <dd><kbd>Read device sample bank</kbd>を押し、「<samp>Device samples read.</samp>」と表示されたら、<span class="path"><kbd>Sample bank files</kbd>&#160;→ <kbd>Back up browser sample bank</kbd></span>で保存します。</dd>
+              </dl>
             </li>
-            <li>再接続を待ちます。まだ接続していない場合は<strong>Connect device</strong>を押します。</li>
+            <li><kbd>Device update</kbd>&#160;→ <kbd>Connect device</kbd>で再接続し、「<samp>Ready to update</samp>」の表示を確認します。</li>
+          </ol>
+          <h3>HearKey-1の書き込み</h3>
+          <ol>
+            <li>残したいデータをすべて保存してから、<kbd>I have backed up…</kbd>にチェックを入れます。残すものがない場合もチェックを入れます。</li>
             <li>
-              バックアップの確認欄に再度チェックを入れ、<strong>Install original V15</strong
-              >を押して確定します。工場出荷時の全128音色が復元されるまで、電源とUSBをつないだままにします。
+              画面の表示に応じてボタンを押します。
+              <dl>
+                <dt>［FM-1_015］</dt>
+                <dd><kbd>Force flash</kbd>を押し、警告画面で確定すると書き込みが始まります。取り消すには<kbd>キャンセル</kbd>を選びます。</dd>
+                <dt>［Ready to update］</dt>
+                <dd><kbd>Start update</kbd>を押すとすぐに書き込みが始まります。</dd>
+              </dl>
+              書き込みが始まったら、「<samp class="name">HearKey-1 installed.</samp>」と表示されるまで、タブを開いたまま、FM-1の電源とUSB接続を保ちます。
+              <p>「<samp>Update incomplete</samp>」と表示されたら、同じタブで再接続し、画面の案内に従います。書き込みを再開するときだけ、<kbd>I have backed up…</kbd>に再度チェックを入れます。</p>
+            </li>
+          </ol>
+          <h3>標準ソフトウェア（V15）に戻す方法</h3>
+          <ol>
+            <li><span class="name">HearKey-1-Installer.html</span>をChromeかEdgeで開き、電源を入れた<span class="name">FM-1</span>を1台だけUSBで接続します。</li>
+            <li><kbd>Device update</kbd>&#160;→ <kbd>Recovery &amp; force update</kbd>&#160;→ <kbd>Restore original V15</kbd>を選びます。</li>
+            <li><kbd>Connect device</kbd>を選び、MIDIへのアクセスを求められたら許可します。</li>
+            <li>
+              HearKey-1から戻すときは、<kbd>Connect device</kbd>の上に<samp class="name">FM-1_8960001</samp>と表示されることを確認します。<kbd>I have backed up…</kbd>にチェックを入れ、<kbd>Install original V15</kbd>を押して確定します。
+              <p>書き込み中はタブを開いたまま、FM-1の電源とUSB接続を保ちます。「<samp>Original V15 and all 128 factory voices restored.</samp>」と表示されたら復元完了です。</p>
+              <p>「<samp>Update incomplete</samp>」と表示されたら、V15を選んだまま再接続します。<kbd>I have backed up…</kbd>に再度チェックを入れ、表示されたボタン（<kbd>Install original V15</kbd>または<kbd>Restore factory voices</kbd>）を押して確定します。</p>
             </li>
           </ol>
         </div>

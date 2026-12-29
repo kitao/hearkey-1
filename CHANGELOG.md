@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.2 (2026-12-29)
+
+The FM-1 app is identical to 0.8.0 and 0.8.1. If HearKey-1 is already running, you don’t need to reinstall it.
+
+- Use the new installer for installations and V15 recovery. It checks the device and software before writing, clears the backup confirmation on reconnection and asks you to confirm the target before resuming an interrupted transfer.
+- The installer now identifies HearKey-1 by name and confirms installation after the FM-1 restarts. It no longer tries to initialize unused samples.
+- The [installation guide](https://kitao.dev/hearkey-1/#installation) covers connection, optional backups, installation and V15 recovery in English and Japanese.
+
 ## 0.8.1 (2026-12-29)
 
 The FM-1 app and all 465 lessons are unchanged. If you installed 0.8.0, you do not need to update your FM-1.

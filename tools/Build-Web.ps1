@@ -7,6 +7,9 @@ param(
     [switch]$LocalPreview
 )
 $ErrorActionPreference = 'Stop'
+if ($PackageJson) {
+    throw 'Use python3 tools/build_fm1.py to build the HearKey-1 USB installer.'
+}
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $utf8 = New-Object Text.UTF8Encoding $false
 function Hash([string]$file) { (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() }
