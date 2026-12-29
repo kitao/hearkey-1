@@ -1,4 +1,5 @@
 """Check what readers can try, install and open from the published page."""
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 import hashlib
@@ -26,6 +27,24 @@ class Page(HTMLParser):
             self.ids.append(attributes["id"])
         if tag == "a":
             self.links.append(attributes.get("href"))
+
+
+def check_installation(section, url):
+    connect, original, update, recovery = section.split("<h3>")
+    assert Page(connect).links == ["https://open.m-vave.com/fm1-workbench", url]
+    assert connect.index("USB") < connect.index("Workbench") < connect.index("HearKey-1-Installer.html")
+    assert "This version is already installed" in connect
+    assert "Ready to update" in update
+    assert "128" in recovery
+
+    def labels(block):
+        return [unescape(label) for label in re.findall(r"<strong\b[^>]*>([^<]+)</strong\s*>", block)]
+
+    assert labels(connect) == ["HearKey-1-Installer.html", "Device update", "Connect device"]
+    assert labels(original) == ["FM-1_015", "Enable force flash and reconnect", "Force flash"]
+    assert labels(update) == ["Start update"]
+    assert labels(recovery) == ["Device update", "Recovery & force update", "Restore original V15",
+                                "Connect device", "Install original V15"]
 
 
 def check_site(site):
@@ -61,14 +80,9 @@ def check_site(site):
     assert "(curriculum/panel.png)](https://kitao.dev/hearkey-1/)" in readme
     assert "/releases/download/" not in readme
     install = text.split('<section id="installation"', 1)[1].split("</section>", 1)[0]
-    instructions = re.findall(r"<ol>(.*?)</ol>", install, re.S)
-    assert len(instructions) == 2
-    for steps in instructions:
-        assert Page(steps).links == ["https://open.m-vave.com/fm1-workbench", url]
-        controls = ["USB", "Workbench", "HearKey-1-Installer.html", "Device update",
-                    "Connect device", "Force flash", "Start update"]
-        positions = [steps.index(label) for label in controls]
-        assert positions == sorted(positions)
+    for lang in ("en", "ja"):
+        section = install.split(f'<div lang="{lang}">', 1)[1].split("</div>", 1)[0]
+        check_installation(section, url)
     assert page.links.count(url) == 2
     assert text.count(f"HearKey-1 {build_web.VERSION}") == 2
     assert "Build-Installer.cmd" not in text

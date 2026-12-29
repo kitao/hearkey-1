@@ -152,7 +152,7 @@ h2 {
 
 @media (min-width: 20em) {
   .name,
-  #installation strong,
+  #installation strong:not(.wrap),
   #installation li a {
     white-space: nowrap;
   }
