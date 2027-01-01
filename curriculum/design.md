@@ -1,5 +1,7 @@
 # HearKey-1 design
 
+For version 0.9.0, see the [184 lessons](shorter-course.md) and [playing guide](guide.md). The notes below describe the earlier 465-lesson course used for regression tests.
+
 ## Purpose
 
 In a chord answer the dashes distinguish chords to hear from chords to play. They must not supply a bass, an upper key or a common tone of the answer. Give different harmonic approaches to the same visible arrangement, keeping the number of played keys, the changes of key, the voice leading and the purpose of the exercise. Keep the original harmonies of an attempt already in progress. In `chord_layout_test.c` compare the keys behind each position with all the options for that exercise and mode, including reviews and songs. In a song, also separate all twelve visible question numbers. Compare each combination of number and layout with the choices across the song, since even a single layout can give a chord away at a particular point. Offer alternative approaches with the same key changes and phrase length. Keep the returning sections and let the heard ending resolve to the tonic even when the last chord to play varies. Verify saved parts across the transition.

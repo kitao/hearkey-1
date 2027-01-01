@@ -36,29 +36,40 @@ static struct Signals read_signals(const struct Trainer *trainer)
         .can_sound = can_sound_reference(trainer),
         .unsaved = progress_is_unsaved()
     };
+    if (SHORT_COURSE) return now;
     for (int i = 0; i < trainer->question.note_count; i++) now.notes[i] = note_sounds(i);
     for (int i = 0; i < trainer->question.rest_count; i++) now.rests[i] = rest_sounds(i);
     return now;
 }
 
-/* The rows of the screen. */
+/* In the study, the coordinates passed to the Workbench refer to whole
+ * character locations. Keep the row numbers here in reading order. */
 enum {
-    TITLE_ROW = 12,
-    TITLE_RULE = 50,
-    TASK_ROW = 56,
-    ANSWER_ROW = 75,
-    HINT_ROW = 94,
-    REFERENCE_ROW = 113,
-    PROGRESS_ROW = 132,
-    STATUS_ROW = 151,
+    LEFT_EDGE = CELL_WIDTH, RIGHT_EDGE = 19 * CELL_WIDTH, CENTER = 10 * CELL_WIDTH,
+    HALF_CELL = CELL_WIDTH / 2, LINE_HEIGHT = SHORT_COURSE ? CELL_HEIGHT : 19,
+    TITLE_ROW = SHORT_COURSE ? CELL_HEIGHT : 12,
+    TITLE_RULE = SHORT_COURSE ? 3 * CELL_HEIGHT : 50,
+    TASK_ROW = 56, ANSWER_ROW = 75, HINT_ROW = 94, REFERENCE_ROW = 113,
+    PROGRESS_ROW = SHORT_COURSE ? 3 * CELL_HEIGHT : 132,
+    METER_ROW = 4 * CELL_HEIGHT,
+    PART_ROW = 5 * CELL_HEIGHT,
+    SUBJECT_ROW = 6 * CELL_HEIGHT,
+    ERROR_ROW = PART_ROW,
+    CONTROL_RULE = 9 * CELL_HEIGHT,
+    STATUS_ROW = SHORT_COURSE ? 10 * CELL_HEIGHT : 151,
+    SEL_ROW = STATUS_ROW,
     ACTION_RULE = 170,
-    ACTION_ROW = 176,
-    SELECT_ROW = 195,
-    FOOTER_ROW = 213
+    ACTION_ROW = SHORT_COURSE ? 11 * CELL_HEIGHT : 176,
+    SELECT_ROW = SHORT_COURSE ? 12 * CELL_HEIGHT : 195,
+    FOOTER_ROW = SHORT_COURSE ? 13 * CELL_HEIGHT : 213,
+    ACTION_COLUMN = LEFT_EDGE + LEGEND_WIDTH + CELL_WIDTH
 };
 
-enum { LEFT_EDGE = 12, RIGHT_EDGE = 228, CENTER = 120, HALF_CELL = CELL_WIDTH / 2 };
-enum { LINE_HEIGHT = 19 };
+static int centered(int width)
+{
+    if (SHORT_COURSE) return CENTER - width / (2 * CELL_WIDTH) * CELL_WIDTH;
+    return CENTER - width / 2;
+}
 
 static void append_number(char *text, int number)
 {
@@ -78,7 +89,7 @@ static void draw_right(int y, enum Color color, const char *text)
 
 static void draw_centered(int y, enum Color color, const char *text)
 {
-    canvas_text(CENTER - CELL_WIDTH * (int)strlen(text) / 2, y, color, text);
+    canvas_text(centered(CELL_WIDTH * (int)strlen(text)), y, color, text);
 }
 
 static void draw_numbered(int x, int y, enum Color color, const char *label, int number)
@@ -89,54 +100,116 @@ static void draw_numbered(int x, int y, enum Color color, const char *label, int
     canvas_text(x, y, color, text);
 }
 
-/* Leave a cell on either side of the title. The cursor fits on the left. */
-static void draw_title(int y, enum Color color, int lesson)
+/* The character generator has one enlargement mode: two cells per letter. */
+static void draw_focus(int y, enum Color color, const char *text)
 {
-    enum { START = LEFT_EDGE + CELL_WIDTH, FIRST_END = RIGHT_EDGE - CELL_WIDTH };
+    int width = canvas_width(text);
+    int scale = 2 * width <= RIGHT_EDGE - LEFT_EDGE ? 2 : 1;
+    canvas_scaled(centered(width * scale), y, color, text, scale);
+}
+
+/* In the study a two-line entry is one block. Its second line starts
+ * directly under the subject. Only a returning skill carries a plus. */
+static void draw_title(int y, enum Color color, int lesson, int selected, int number_width)
+{
+    int in_lesson = SHORT_COURSE && y == TITLE_ROW;
+    int start = in_lesson ? LEFT_EDGE : LEFT_EDGE + CELL_WIDTH;
     char number[MAX_COLUMNS + 1] = "", first[MAX_COLUMNS + 1] = "";
     append_number(number, lesson);
-    int x = canvas_text(START, y, NUMBER, number) + CELL_WIDTH;
+    if (number_width) start += number_width - canvas_width(number);
+    int x = start + canvas_width(number) + CELL_WIDTH;
     const char *title = lessons[lesson].title;
-    int length = strlen(title), room = (FIRST_END - x) / CELL_WIDTH;
-    if (length > room) {
+    const char *review = return_title(&lessons[lesson]);
+    int right = SHORT_COURSE && !in_lesson ? RIGHT_EDGE : RIGHT_EDGE - CELL_WIDTH;
+    int length = strlen(title), room = (right - x) / CELL_WIDTH;
+    if (SHORT_COURSE && length > room) {
+        int split = 0;
+        for (int i = 1; i <= room; i++) {
+            int right_length = length - i - 1;
+            if (title[i] != ' ' || right_length > room) continue;
+            if (!split || distance(i, right_length) <= distance(split, length - split - 1))
+                split = i;
+        }
+        length = split;
+    } else if (length > room) {
         length = room;
         while (length && title[length] != ' ') length--;
     }
+    if (selected) canvas_text(LEFT_EDGE, y, SHORT_COURSE ? NUMBER : CONTROL, CURSOR);
+    canvas_text(start, y, SHORT_COURSE && !in_lesson && !selected ? FAINT : NUMBER, number);
     strncat(first, title, length);
     canvas_text(x, y, color, first);
-    if (title[length]) canvas_text(START, y + LINE_HEIGHT, color, title + length + 1);
-}
-
-/* A control and what it does. Returns where the text ends. */
-static int draw_action(int x, int y, const char *control, int gap, const char *action)
-{
-    int end = canvas_text(x, y, CONTROL, control);
-    return canvas_text(end + gap, y, INK, action);
+    if (review) {
+        enum Color secondary = SHORT_COURSE ? color : color == INK ? MUTED : FAINT;
+        canvas_text(x - (SHORT_COURSE ? 2 * CELL_WIDTH : CELL_WIDTH + HALF_CELL), y + 16, secondary, "+");
+        canvas_text(x, y + 16, secondary, review);
+    } else if (title[length]) {
+        canvas_text(SHORT_COURSE ? x : start, y + (SHORT_COURSE ? 16 : LINE_HEIGHT),
+                    color, title + length + 1);
+    }
 }
 
 static void draw_play_action(const struct Trainer *trainer, const char *action)
 {
-    enum Color color = trainer->mode != BROWSING && trainer->play_locked ? QUIET : CONTROL;
-    int end = canvas_text(LEFT_EDGE, ACTION_ROW, color, "PLAY");
-    canvas_text(end + CELL_WIDTH, ACTION_ROW, INK, action);
+    int locked = trainer->play_locked && trainer->mode != BROWSING;
+    enum Color color = locked ? QUIET : CONTROL;
+    int end = canvas_control(LEFT_EDGE, ACTION_ROW, color, KEY_PLAY);
+    int x = SHORT_COURSE ? ACTION_COLUMN : end + CELL_WIDTH;
+    int primary = trainer->mode == BROWSING || trainer->mode == RESULT;
+    enum Color ink = locked ? QUIET : primary ? INK : FAINT;
+    canvas_text(x, ACTION_ROW, SHORT_COURSE ? ink : INK, action);
+}
+
+/* A control and what it does. Returns where the text ends. */
+static int draw_action(int x, int y, enum Legend control, int gap, const char *action)
+{
+    int end = canvas_control(x, y, CONTROL, control);
+    int start = SHORT_COURSE && x == LEFT_EDGE ? ACTION_COLUMN : end + gap;
+    return canvas_text(start, y, SHORT_COURSE ? FAINT : INK, action);
+}
+
+/* The middle column holds either the gesture or the distance. */
+static void draw_gesture(int y, enum Legend gesture, enum Color ink, const char *verb)
+{
+    canvas_control(LEFT_EDGE, y, CONTROL, KEY_PLAY);
+    int end = canvas_control(ACTION_COLUMN, y, ink, gesture);
+    canvas_text(end + CELL_WIDTH, y, ink, verb);
+}
+
+static void draw_step(int y, enum Legend dial)
+{
+    int single = dial == KEY_SELECT;
+    canvas_control(LEFT_EDGE, y, CONTROL, dial);
+    int end = canvas_text(ACTION_COLUMN, y, FAINT, single ? PLUS_MINUS "1" : PLUS_MINUS "10");
+    canvas_text(end + CELL_WIDTH, y, FAINT, single ? "lesson" : "lessons");
 }
 
 static void draw_footer(const struct Trainer *trainer)
 {
-    if (trainer->mode != BROWSING) {
-        draw_action(LEFT_EDGE, SELECT_ROW, "SELECT", CELL_WIDTH, "Lesson");
-        draw_action(LEFT_EDGE, FOOTER_ROW, "HOME", CELL_WIDTH, "Menu");
-        if (signals.unsaved) draw_right(FOOTER_ROW, CAUTION, "Unsaved");
-        return;
+    int list = trainer->mode == BROWSING;
+    if (SHORT_COURSE) {
+        canvas_rule(CONTROL_RULE);
+        draw_step(SELECT_ROW, KEY_SELECT);
     }
-    int two_dials = COURSE_SIZE > 10;
-    int end = draw_action(LEFT_EDGE, SELECT_ROW, "SELECT", HALF_CELL,
-                          two_dials ? PLUS_MINUS "1" : PLUS_MINUS "1 lesson");
-    if (trainer->cursor != next_lesson(trainer))
-        draw_action(two_dials ? end + CELL_WIDTH : LEFT_EDGE, two_dials ? SELECT_ROW : FOOTER_ROW,
-                    "HOME", HALF_CELL, "Back");
-    if (two_dials)
-        draw_action(LEFT_EDGE, FOOTER_ROW, "KNOB 1", HALF_CELL, PLUS_MINUS "10 lessons");
+    if (!list) {
+        if (!SHORT_COURSE) draw_action(LEFT_EDGE, SELECT_ROW, KEY_SELECT, CELL_WIDTH, "Lesson");
+        draw_action(LEFT_EDGE, FOOTER_ROW, KEY_HOME, CELL_WIDTH, SHORT_COURSE ? "Lessons" : "Menu");
+        if (signals.unsaved) {
+            if (SHORT_COURSE) canvas_control(RIGHT_EDGE - WARNING_WIDTH, FOOTER_ROW, CAUTION, UNSAVED);
+            else draw_right(FOOTER_ROW, CAUTION, "Unsaved");
+        }
+    } else if (SHORT_COURSE) {
+        draw_step(FOOTER_ROW, KEY_KNOB_1);
+    } else {
+        int two_dials = COURSE_SIZE > 10;
+        int end = draw_action(LEFT_EDGE, SELECT_ROW, KEY_SELECT, HALF_CELL,
+                              two_dials ? PLUS_MINUS "1" : PLUS_MINUS "1 lesson");
+        if (trainer->cursor != next_lesson(trainer))
+            draw_action(two_dials ? end + CELL_WIDTH : LEFT_EDGE, two_dials ? SELECT_ROW : FOOTER_ROW,
+                        KEY_HOME, HALF_CELL, "Back");
+        if (two_dials)
+            draw_action(LEFT_EDGE, FOOTER_ROW, KEY_KNOB_1, HALF_CELL, PLUS_MINUS "10 lessons");
+    }
 }
 
 static void draw_hearts(const struct Attempt *attempt, int y)
@@ -153,30 +226,40 @@ static void draw_mistake(enum Verdict verdict, int y)
     static const char *const names[] = {
         [WRONG_NOTE] = "Wrong note",
         [WRONG_DIRECTION] = "Wrong direction",
-        [NOT_LOWEST] = "Not the lowest",
+        [NOT_LOWEST] = SHORT_COURSE ? "Bass first" : "Not the lowest",
     };
-    draw_left(y, CAUTION, names[verdict]);
+    if (SHORT_COURSE && y == ERROR_ROW) draw_centered(y, CAUTION, names[verdict]);
+    else draw_left(y, CAUTION, names[verdict]);
 }
 
 /* The list of lessons. */
 
-static void draw_lesson_entry(const struct Trainer *trainer, int lesson, int y)
+static void draw_lesson_entry(const struct Trainer *trainer, int lesson, int y, int number_width)
 {
     int is_chosen = lesson == trainer->cursor;
-    if (is_chosen) canvas_text(LEFT_EDGE, y, CONTROL, CURSOR);
-    draw_title(y, is_chosen ? INK : FAINT, lesson);
+    draw_title(y, is_chosen ? INK : FAINT, lesson, is_chosen, number_width);
 }
 
-/* What a tap on PLAY would leave out, or what it would cost. */
+static int would_lose_place(const struct Trainer *trainer)
+{
+    const struct Attempt *attempt = &trainer->progress.attempt;
+    return trainer->cursor != attempt->lesson &&
+           (is_under_way(attempt) || can_retry_section(&trainer->progress));
+}
+
+/* At the default selection, show the alternate gesture or the goal. */
 static void draw_list_hint(const struct Trainer *trainer)
 {
     const struct Attempt *attempt = &trainer->progress.attempt;
     if (can_resume(trainer)) {
+        if (SHORT_COURSE) {
+            draw_gesture(STATUS_ROW, GESTURE_HOLD, FAINT, "Restart");
+            return;
+        }
         int end = canvas_text(LEFT_EDGE, STATUS_ROW, MUTED, "Hold");
-        end = canvas_text(end + CELL_WIDTH, STATUS_ROW, CONTROL, "PLAY");
+        end = canvas_control(end + CELL_WIDTH, STATUS_ROW, CONTROL, KEY_PLAY);
         canvas_text(end + 2 * CELL_WIDTH, STATUS_ROW, MUTED, "Restart");
-    } else if (is_under_way(attempt) ||
-               (can_retry_section(&trainer->progress) && trainer->cursor != attempt->lesson)) {
+    } else if (!SHORT_COURSE && would_lose_place(trainer)) {
         draw_numbered(LEFT_EDGE, STATUS_ROW, CAUTION, "Lose place in ", attempt->lesson);
     } else {
         char text[MAX_COLUMNS + 1] = "";
@@ -190,8 +273,8 @@ static void draw_list_hint(const struct Trainer *trainer)
             strcat(text, "+");
         }
         append_number(text, halves ? CHECKPOINT : QUESTIONS);
-        int end = canvas_text(LEFT_EDGE, STATUS_ROW, MUTED, strcat(text, " right,"));
-        int space = halves ? HALF_CELL : CELL_WIDTH;
+        int end = canvas_text(LEFT_EDGE, STATUS_ROW, MUTED, strcat(text, SHORT_COURSE && halves ? " right" : " right,"));
+        int space = halves && !SHORT_COURSE ? HALF_CELL : CELL_WIDTH;
         text[0] = '\0';
         append_number(text, HEARTS);
         end = canvas_text(end + space, STATUS_ROW, MUTED, text);
@@ -202,19 +285,20 @@ static void draw_list_hint(const struct Trainer *trainer)
 
 static void draw_list(const struct Trainer *trainer)
 {
-    enum { HEADING_RULE = 31, FIRST_ENTRY = 37, ENTRY_HEIGHT = 37 };
+    enum { HEADING_RULE = SHORT_COURSE ? 2 * CELL_HEIGHT : 31, FIRST_ENTRY = SHORT_COURSE ? 3 * CELL_HEIGHT : 37,
+           ENTRY_HEIGHT = SHORT_COURSE ? 2 * CELL_HEIGHT : 37 };
     int unsaved = signals.unsaved;
     /* After the buzzer, the cost belongs only beside the lesson we can resume. */
     int show_miss = trainer->paused_miss && (trainer->play_locked || can_resume(trainer));
     int entries = unsaved || show_miss ? 2 : 3;
     int first = clamp(position_of(trainer->cursor) - (entries - 1) / 2, 0, COURSE_SIZE - entries);
     if (unsaved) draw_left(TITLE_ROW, CAUTION, "Unsaved");
-    else draw_left(TITLE_ROW, INK, is_paused(trainer) ? "Paused" : "HEARKEY-1");
+    else draw_left(TITLE_ROW, SHORT_COURSE ? MUTED : INK, is_paused(trainer) ? "Paused" : "HEARKEY-1");
     const struct Attempt *last = &trainer->progress.attempt;
     if (trainer->has_lesson) {
         char label[MAX_COLUMNS + 1] = "Last ";
         append_number(label, last->lesson);
-        draw_right(TITLE_ROW, MUTED, label);
+        draw_right(TITLE_ROW, SHORT_COURSE ? FAINT : MUTED, label);
     }
     int extra = 0;
     if (unsaved) {
@@ -230,11 +314,25 @@ static void draw_list(const struct Trainer *trainer)
         draw_left(TITLE_ROW + extra, INK, "Keep playing");
     }
     canvas_rule(HEADING_RULE + extra);
+    char last_number[MAX_COLUMNS + 1] = "";
+    if (SHORT_COURSE) append_number(last_number, lesson_at(first + entries - 1));
     for (int i = 0; i < entries; i++)
-        draw_lesson_entry(trainer, lesson_at(first + i), FIRST_ENTRY + extra + i * ENTRY_HEIGHT);
-    canvas_rule(ACTION_RULE);
+        draw_lesson_entry(trainer, lesson_at(first + i), FIRST_ENTRY + extra + i * ENTRY_HEIGHT,
+                          canvas_width(last_number));
+    if (!SHORT_COURSE) canvas_rule(ACTION_RULE);
+    int home = next_lesson(trainer);
+    if (SHORT_COURSE && trainer->cursor != home) {
+        canvas_control(LEFT_EDGE, STATUS_ROW, CONTROL, KEY_HOME);
+        draw_numbered(ACTION_COLUMN, STATUS_ROW, FAINT, "Back to ", home);
+        char start[MAX_COLUMNS + 1] = "Start ";
+        append_number(start, trainer->cursor);
+        draw_play_action(trainer, start);
+        return;
+    }
+    draw_list_hint(trainer);
     int retry = can_retry_section(&trainer->progress) && trainer->cursor == last->lesson;
-    draw_play_action(trainer, retry ? "Retry last 6" : can_resume(trainer) ? "Resume" : "Start");
+    if (SHORT_COURSE && can_resume(trainer)) draw_gesture(ACTION_ROW, GESTURE_TAP, INK, "Resume");
+    else draw_play_action(trainer, retry ? "Retry last 6" : can_resume(trainer) ? "Resume" : "Start");
 }
 
 /* A question. */
@@ -264,7 +362,8 @@ static const char *describe_task(const struct Question *question)
 {
     int is_single = question->note_count == 1;
     switch (question->task) {
-    case PLAY_MELODY: return is_single ? "Play the note" : "Play the melody";
+    case PLAY_MELODY:
+        return is_single ? "Play the note" : "Play the melody";
     case PLAY_BASS: return is_single ? "Play the bass note" : "Play the bass";
     case PLAY_CHORDS: return describe_chords(question);
     default: return "Play the home note";
@@ -306,6 +405,23 @@ static void draw_reference(const struct Trainer *trainer)
 {
     const struct Question *question = &trainer->question;
     char text[MAX_COLUMNS + 1] = "";
+    if (SHORT_COURSE) {
+        enum Color color = signals.can_sound ? CONTROL : QUIET;
+        canvas_control(LEFT_EDGE, SEL_ROW, color, KEY_SEL);
+        if (signals.lit) {
+            append_tonic(text, question->key);
+            canvas_text(ACTION_COLUMN, SEL_ROW, PITCH, LIT_KEY);
+            canvas_text(ACTION_COLUMN + 2 * CELL_WIDTH, SEL_ROW, PITCH, text);
+        } else {
+            enum Color ink = signals.can_sound ? FAINT : QUIET;
+            int end = canvas_text(ACTION_COLUMN, SEL_ROW, ink, "Reference");
+            if (!question->hides_home) {
+                append_tonic(text, question->key);
+                canvas_text(end + CELL_WIDTH, SEL_ROW, ink, text);
+            }
+        }
+        return;
+    }
     if (!question->hides_home) strcat(strcat(text, home_name(question)), " = ");
     append_tonic(text, question->key);
     enum Color color = signals.can_sound ? CONTROL : QUIET;
@@ -317,40 +433,82 @@ static void draw_reference(const struct Trainer *trainer)
         draw_right(REFERENCE_ROW, MUTED, trainer->octave < 0 ? "OCT-1" : "OCT+1");
 }
 
-/* A note for every key that was right and a blank for every one to come. A blank turns into a
- * note while the example plays what belongs there. */
-static int draw_blank(const struct Trainer *trainer, int x, int i)
-{
-    int is_over = trainer->mode == CONFIRMING;
-    int found = notes_found(&trainer->progress.attempt.answer);
-    if (is_over || i < found) return canvas_text(x, ANSWER_ROW, ACCENT, NOTE);
-    if (signals.notes[i]) return canvas_text(x, ANSWER_ROW, PITCH, NOTE);
-    return canvas_text(x, ANSWER_ROW, i == found ? INK : QUIET, BLANK);
-}
+/* Lay out the complete line once. Its size and gaps cannot depend on
+ * the number of keys already found or on the current playhead. */
+struct Mark {
+    int left, gaps, boundaries;
+    enum Color color;
+    const char *symbol;
+};
 
-/* The chords that are only heard from one note to play to the next. */
-static int draw_rests(const struct Question *question, int x, int *rest, int end)
-{
-    for (; *rest < question->rest_count && question->rests[*rest].at < end; ++*rest)
-        x = canvas_text(x, ANSWER_ROW, signals.rests[*rest] ? PITCH : QUIET, REST);
-    return x;
-}
-
-/* The row follows the music. Chords stand apart from each other, and one that is only heard has a
- * dash. */
 static void draw_blanks(const struct Trainer *trainer)
 {
-    const struct Question *question = &trainer->question;
-    int has_chords = chord_count(question), x = LEFT_EDGE, rest = 0;
-    if (trainer->mode != CONFIRMING && !trainer->silent_resume && is_single_note(question))
+    const struct Question *q = &trainer->question;
+    struct Mark marks[MAX_NOTES + MAX_RESTS];
+    int chords = chord_count(q), found = notes_found(&trainer->progress.attempt.answer);
+    int width = 0, count = 0, rest = 0, gaps = 0, boundaries = 0;
+    if (!SHORT_COURSE && trainer->mode != CONFIRMING && !trainer->silent_resume && is_single_note(q))
         draw_right(ANSWER_ROW, MUTED, "Same instrument");
-    for (int i = 0; i < question->note_count; i++) {
-        const struct Note *note = &question->notes[i];
-        int end = draw_rests(question, x, &rest, note->at);
-        int is_apart = end > x || (i && has_chords && note->match != TOGETHER);
-        x = draw_blank(trainer, end + (is_apart ? HALF_CELL : 0), i);
+    for (int i = 0; i <= q->note_count; i++) {
+        int end = i == q->note_count ? UINT8_MAX : q->notes[i].at;
+        int before = rest;
+        while (rest < q->rest_count && q->rests[rest].at < end) {
+            enum Color color = SHORT_COURSE ? NUMBER : signals.rests[rest] ? PITCH : QUIET;
+            if (SHORT_COURSE && i && rest == before) gaps++;
+            marks[count++] = (struct Mark){width, gaps, boundaries, color, REST};
+            rest++;
+            width += canvas_width(REST);
+        }
+        if (i == q->note_count) break;
+        if (rest > before || (i && chords && q->notes[i].match != TOGETHER)) {
+            if (!SHORT_COURSE) width += HALF_CELL;
+            else if (rest > before) gaps++;
+            else boundaries++;
+        }
+        int accepted = trainer->mode == CONFIRMING || i < found;
+        enum Color color = accepted ? ACCENT : signals.notes[i] ? PITCH : i == found ? (SHORT_COURSE ? NUMBER : INK) : QUIET;
+        marks[count++] = (struct Mark){width, gaps, boundaries, color, accepted || signals.notes[i] ? NOTE : BLANK};
+        width += CELL_WIDTH;
     }
-    draw_rests(question, x, &rest, UINT8_MAX);
+    /* Preserve the spaces between chords. Only if the line would overflow,
+     * a pair of consecutive listening chords uses the double pulse glyph. */
+    int room = RIGHT_EDGE - LEFT_EDGE;
+    int required = width + boundaries * CELL_WIDTH;
+    if (SHORT_COURSE && required > room) {
+        int packed = 0;
+        for (int i = 0; i < count; i++) {
+            struct Mark mark = marks[i];
+            mark.left = packed * CELL_WIDTH;
+            if (mark.symbol[0] == REST[0] && i + 1 < count && marks[i + 1].symbol[0] == REST[0]) {
+                mark.symbol = REST_PAIR;
+                i++;
+            }
+            marks[packed++] = mark;
+        }
+        count = packed;
+        required = (count + boundaries) * CELL_WIDTH;
+    }
+    int gap = required + gaps * CELL_WIDTH <= room ? CELL_WIDTH : 0;
+    int span = required + gaps * gap;
+    int x = SHORT_COURSE ? centered(span) : LEFT_EDGE;
+    int y = SHORT_COURSE ? CONTROL_RULE - CELL_HEIGHT : ANSWER_ROW;
+    if (SHORT_COURSE && *degree_choices(&lessons[trainer->progress.attempt.lesson])) {
+        /* A bare box below a pitch looks like a cursor. Center the count
+         * with its boxes, giving any spare column to the right margin. */
+        int done = trainer->mode == CONFIRMING;
+        char label[MAX_COLUMNS + 1] = "";
+        if (!done) strcpy(label, "Play ");
+        append_number(label, q->note_count);
+        strcat(label, q->note_count == 1 ? " note" : " notes");
+        if (done) strcat(label, " done");
+        int total = canvas_width(label) + CELL_WIDTH + span;
+        int left = LEFT_EDGE + (room - total) / (2 * CELL_WIDTH) * CELL_WIDTH;
+        x = canvas_text(left, y, MUTED, label) + CELL_WIDTH;
+    }
+    for (int i = 0; i < count; i++) {
+        int left = marks[i].left + marks[i].boundaries * CELL_WIDTH + marks[i].gaps * gap;
+        canvas_text(x + left, y, marks[i].color, marks[i].symbol);
+    }
 }
 
 /* The place of the missed note or chord in the answer, counted from 0. */
@@ -369,7 +527,7 @@ struct NameRows {
 /* Only the longer row tightens to keep two passages together. */
 static int name_gap(const struct Question *q, struct NameRows rows, int place)
 {
-    if (rows.split == NONE || q->task == PLAY_CHORDS) return CELL_WIDTH;
+    if (SHORT_COURSE || rows.split == NONE || q->task == PLAY_CHORDS) return CELL_WIDTH;
     int count = q->note_count;
     int row = place < rows.split ? rows.split : count - rows.split;
     if (row <= (count + 1) / 2) return CELL_WIDTH;
@@ -404,7 +562,7 @@ static struct NameRows second_row(const struct Question *q, const char *names)
         int passage = q->task != PLAY_CHORDS && i >= minimum && q->note_count - i >= minimum &&
                       q->notes[i - 1].context != q->notes[i].context;
         if (!rows_fit(q, rows, offset - 1, length - offset)) {
-            if (!passage) continue;
+            if (SHORT_COURSE || !passage) continue;
             rows.gap = 7;
             if (!rows_fit(q, rows, offset - 1, length - offset)) continue;
         }
@@ -422,7 +580,7 @@ static struct NameRows second_row(const struct Question *q, const char *names)
 
 /* Lay out the whole answer before revealing the first note. A chord
  * that grows one note at a time must never jump to the next line. */
-static void draw_names(const struct Question *question, int count, int mistake)
+static void draw_names(const struct Question *question, int count, int mistake, int bass_first)
 {
     if (!count) return;
     char text[MAX_NAMES_LENGTH];
@@ -430,34 +588,48 @@ static void draw_names(const struct Question *question, int count, int mistake)
     struct NameRows rows = second_row(question, text);
     if (count < question->note_count) write_names(text, question, count);
     const char *names = text;
-    int x = LEFT_EDGE, y = ANSWER_ROW;
+    int x = LEFT_EDGE, y = SHORT_COURSE ? 7 * CELL_HEIGHT : ANSWER_ROW;
+    int single = SHORT_COURSE && rows.split == NONE;
+    int room = RIGHT_EDGE - LEFT_EDGE;
+    int gap = bass_first && single && canvas_width(text) + CELL_WIDTH <= room ? CELL_WIDTH : 0;
+    int width_needed = canvas_width(text) + gap;
+    int scale = single && width_needed * 2 <= room ? 2 : 1;
+    if (single) x = centered(width_needed * scale);
     for (int place = 0; *names; place++) {
         char name[MAX_COLUMNS + 1] = "";
         strncat(name, names, strcspn(names, " "));
-        int width = CELL_WIDTH * (int)strlen(name);
+        int width = canvas_width(name) * scale;
         if (place == rows.split) {
             x = LEFT_EDGE;
             y += LINE_HEIGHT;
-        } else if (place) x += name_gap(question, rows, place);
-        canvas_text(x, y, place == mistake ? CAUTION : PITCH, name);
+        } else if (place) {
+            x += name_gap(question, rows, place) * scale;
+        }
+        if (place == mistake && bass_first) {
+            int cut = 1 + (name[1] == '~' || name[1] == '#');
+            char low[3] = "";
+            strncat(low, name, cut);
+            int end = canvas_scaled(x, y, CAUTION, low, scale);
+            canvas_scaled(end + gap * scale, y, PITCH, name + cut, scale);
+            width += gap * scale;
+        } else canvas_scaled(x, y, place == mistake ? CAUTION : PITCH, name, scale);
         x += width;
         names += strlen(name);
         names += *names == ' ';
     }
 }
 
-/* Name every note, but say when only the passage around the mistake sounds. */
-static const char *answer_heading(const struct Trainer *trainer)
+/* Name every note, but say when only a fragment sounds. */
+static int plays_excerpt(const struct Trainer *trainer)
 {
-    if (trainer->mode == RETURNING) return "Hear the way home";
     const struct Question *question = &trainer->question;
     if (question->note_count > 1) {
         const struct Note *missed = &question->notes[trainer->missed_note];
         if (question->notes[0].at < missed->context ||
             question->notes[question->note_count - 1].at >= missed->until)
-            return "Hear an excerpt";
+            return 1;
     }
-    return "Hear the answer";
+    return 0;
 }
 
 static void draw_answer(const struct Trainer *trainer)
@@ -479,23 +651,25 @@ static void draw_answer(const struct Trainer *trainer)
         if (question->note_count == 2 && question->notes[1].match == FROM_LAST)
             draw_left(HINT_ROW, MUTED, "Notes + direction");
     } else {
-        draw_left(TASK_ROW, INK, answer_heading(trainer));
+        draw_left(TASK_ROW, INK, trainer->mode == RETURNING ? "Hear the way home" :
+                  plays_excerpt(trainer) ? "Hear an excerpt" : "Hear the answer");
         if (trainer->mode == RETURNING || is_single_note(&trainer->question))
             draw_left(trainer->mode == RETURNING ? REFERENCE_ROW : HINT_ROW, MUTED,
                       "Any octave works");
     }
-    draw_names(&trainer->question, count, trainer->mode == EXPLAINING ? find_mistake(trainer) : NONE);
+    draw_names(&trainer->question, count, trainer->mode == EXPLAINING ? find_mistake(trainer) : NONE, 0);
 }
 
-static void draw_dots(const struct Attempt *attempt)
+static void draw_dots(const struct Attempt *attempt, int y)
 {
     int width = canvas_width(DOT);
-    int start = RIGHT_EDGE - HEARTS * CELL_WIDTH - HALF_CELL - QUESTIONS * width;
+    int start = SHORT_COURSE ? centered(QUESTIONS * width) :
+                RIGHT_EDGE - HEARTS * CELL_WIDTH - HALF_CELL - QUESTIONS * width;
     for (int i = 0; i < QUESTIONS; i++) {
         int x = start + i * width;
-        if (i < attempt->passed) canvas_text(x, PROGRESS_ROW, ACCENT, DOT);
-        else if (i == attempt->passed) canvas_text(x, PROGRESS_ROW, INK, RING);
-        else canvas_text(x, PROGRESS_ROW, QUIET, SMALL_DOT);
+        if (i < attempt->passed) canvas_text(x, y, ACCENT, DOT);
+        else if (i == attempt->passed) canvas_text(x, y, SHORT_COURSE ? NUMBER : INK, RING);
+        else canvas_text(x, y, QUIET, SMALL_DOT);
     }
 }
 
@@ -534,7 +708,7 @@ static void draw_lead_in_status(const struct Trainer *trainer)
     /* With no chords before the reference, a second instruction would
      * last only as long as the keyboard takes to settle. */
     if (!signals.lit && (lead_in == FIRST_REFERENCE || lead_in == REFERENCE)) return;
-    if (lead_in == KEY_AND_REFERENCE) {
+    if (lead_in == KEY_AND_REFERENCE || lead_in == NEW_CHORDS) {
         strcat(text, "New key: ");
         append_key(text, question->key);
     } else {
@@ -562,7 +736,7 @@ static void draw_count(const struct Trainer *trainer)
     append_number(text, number);
     strcat(text, "/");
     append_number(text, QUESTIONS + attempt->misses - missed);
-    draw_left(PROGRESS_ROW, INK, text);
+    draw_left(PROGRESS_ROW, SHORT_COURSE ? MUTED : INK, text);
 }
 
 static void draw_question(const struct Trainer *trainer)
@@ -585,7 +759,7 @@ static void draw_question(const struct Trainer *trainer)
         draw_left(PROGRESS_ROW, INK, strcat(text, " right"));
     } else {
         draw_count(trainer);
-        draw_dots(attempt);
+        draw_dots(attempt, PROGRESS_ROW);
     }
     draw_hearts(&trainer->progress.attempt, PROGRESS_ROW);
     if (can_press_play(trainer)) draw_play_action(trainer, play_action(trainer));
@@ -608,19 +782,30 @@ static void draw_way_on(const struct Trainer *trainer)
 static void draw_result(const struct Trainer *trainer)
 {
     const struct Progress *progress = &trainer->progress;
-    enum { VERDICT_ROW = 85, PERFECT_ROW = 110 };
+    enum { VERDICT_ROW = SHORT_COURSE ? PART_ROW : 85, PERFECT_ROW = SHORT_COURSE ? 7 * CELL_HEIGHT : 110 };
     const struct Attempt *attempt = &progress->attempt;
     if (is_failed(attempt)) {
         int retry = can_retry_section(progress);
         draw_centered(VERDICT_ROW, CAUTION, retry ? "Section failed" : "Lesson failed");
-        draw_dots(attempt);
+        if (SHORT_COURSE) {
+            char progress_text[MAX_COLUMNS + 1] = "";
+            append_number(progress_text, attempt->passed);
+            draw_centered(PERFECT_ROW, MUTED, strcat(progress_text, " right"));
+        } else draw_dots(attempt, PROGRESS_ROW);
         draw_play_action(trainer, retry ? "Retry last 6" : "Try again");
     } else {
         draw_centered(VERDICT_ROW, ACCENT,
                       trainer->completed_course ? "Course complete" : "Lesson complete");
-        if (is_spotless(attempt))
-            draw_centered(PERFECT_ROW, LOVE, "Perfect");
-        draw_hearts(attempt, PROGRESS_ROW);
+        if (is_spotless(attempt)) {
+            if (SHORT_COURSE) draw_focus(PERFECT_ROW, INK, "Perfect");
+            else draw_centered(PERFECT_ROW, LOVE, "Perfect");
+        }
+        if (!SHORT_COURSE) draw_hearts(attempt, PROGRESS_ROW);
+        else if (!is_spotless(attempt)) {
+            for (int i = 0; i < hearts_left(attempt); i++)
+                canvas_text(centered(hearts_left(attempt) * CELL_WIDTH) + i * CELL_WIDTH,
+                            PERFECT_ROW, LOVE, HEART);
+        }
         draw_way_on(trainer);
     }
 }
@@ -644,7 +829,7 @@ static void draw_choices(const struct Trainer *trainer)
 
 static void draw_lesson(const struct Trainer *trainer)
 {
-    draw_title(TITLE_ROW, INK, trainer->progress.attempt.lesson);
+    draw_title(TITLE_ROW, INK, trainer->progress.attempt.lesson, 0, 0);
     canvas_rule(TITLE_RULE);
     canvas_rule(ACTION_RULE);
     if (trainer->mode == RESULT) draw_result(trainer);
@@ -686,7 +871,7 @@ static void draw_part(const struct Trainer *trainer)
 static void draw_status(const struct Trainer *trainer)
 {
     switch (trainer->mode) {
-    case BROWSING: draw_list_hint(trainer); break;
+    case BROWSING: break;
     case PRESENTING:
         if (signals.lead_in) draw_lead_in_status(trainer);
         else draw_left(STATUS_ROW, INK, "Listen first");
@@ -708,8 +893,76 @@ static void draw_status(const struct Trainer *trainer)
     }
     /* A change of key on the way to a new question can take the full row.
      * A resumed part has room for its number from the start. */
-    int names_key = signals.lead_in == KEY_AND_REFERENCE && !signals.lit;
+    int names_key = (signals.lead_in == KEY_AND_REFERENCE || signals.lead_in == NEW_CHORDS) &&
+                    !signals.lit;
     if (is_question_open(trainer) || (trainer->mode == LEADING_IN && !names_key)) draw_part(trainer);
+}
+
+/* The short course has no examples, automatic comparison or moving
+ * prompts. A single caption describes the whole response. */
+static void draw_subject(const struct Trainer *trainer)
+{
+    const struct Question *q = &trainer->question;
+    const char *part;
+    switch (q->task) {
+    case PLAY_CHORDS: part = has_moving_bass(q) ? "Chords & bass" : "Chords"; break;
+    case PLAY_MELODY: part = q->has_line_above ? "Inner melody" : "Melody"; break;
+    case PLAY_BASS: part = "Bass"; break;
+    default: part = q->hides_home ? "Tonic" : "Final tonic"; break;
+    }
+    const char *choices = degree_choices(&lessons[trainer->progress.attempt.lesson]);
+    if (*choices) {
+        char names[MAX_NAMES_LENGTH] = "";
+        for (const char *p = choices; *p; p++) {
+            if (p != choices) strcat(names, " ");
+            append_degree(names, q->key, *p - '1');
+        }
+        draw_focus(SUBJECT_ROW, PITCH, names);
+        return;
+    }
+    if (q->parts > 1) {
+        char fraction[MAX_COLUMNS + 1] = "Part ";
+        append_number(fraction, q->is_second_part + 1);
+        strcat(fraction, "/");
+        append_number(fraction, q->parts);
+        draw_centered(PART_ROW, MUTED, fraction);
+    }
+    draw_focus(SUBJECT_ROW, INK, part);
+}
+
+static void draw_study(const struct Trainer *trainer)
+{
+    const struct Attempt *attempt = &trainer->progress.attempt;
+    draw_title(TITLE_ROW, FAINT, attempt->lesson, 0, 0);
+    if (trainer->mode == RESULT) {
+        canvas_rule(TITLE_RULE);
+        draw_result(trainer);
+        return;
+    }
+    draw_count(trainer);
+    draw_dots(attempt, METER_ROW);
+    draw_hearts(attempt, PROGRESS_ROW);
+    if (trainer->octave)
+        draw_centered(PROGRESS_ROW, MUTED, trainer->octave < 0 ? "OCT-1" : "OCT+1");
+    if (trainer->mode == EXPLAINING) {
+        draw_mistake(trainer->verdict, ERROR_ROW);
+        if (signals.question) {
+            draw_centered(ERROR_ROW + CELL_HEIGHT, MUTED, "Answer");
+            draw_names(&trainer->question, trainer->question.note_count, find_mistake(trainer),
+                       trainer->verdict == NOT_LOWEST);
+        }
+    } else {
+        draw_subject(trainer);
+        if (is_question_open(trainer) || trainer->mode == CONFIRMING) draw_blanks(trainer);
+    }
+    draw_reference(trainer);
+    if (!can_press_play(trainer)) {
+        canvas_control(LEFT_EDGE, ACTION_ROW, QUIET, KEY_PLAY);
+        canvas_text(ACTION_COLUMN, ACTION_ROW, QUIET, "No replays");
+    } else if (trainer->mode == EXPLAINING && plays_excerpt(trainer))
+        draw_play_action(trainer, "Skip excerpt");
+    else if (signals.lead_in || !is_question_open(trainer)) draw_play_action(trainer, "Skip");
+    else draw_play_action(trainer, hearings_left(attempt) == 1 ? "Last replay" : "Replay");
 }
 
 void view_draw(const struct Trainer *trainer)
@@ -721,8 +974,11 @@ void view_draw(const struct Trainer *trainer)
     shown = *trainer;
     canvas_clear();
     if (trainer->mode == BROWSING) draw_list(trainer);
-    else draw_lesson(trainer);
-    draw_status(trainer);
+    else if (SHORT_COURSE) draw_study(trainer);
+    else {
+        draw_lesson(trainer);
+        draw_status(trainer);
+    }
     draw_footer(trainer);
     complete = canvas_show();
 }

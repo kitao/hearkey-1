@@ -13,6 +13,7 @@ struct Deck {
     uint8_t count;
     uint8_t last_return;          /* The question that repeats the last one missed. */
     uint8_t is_song;
+    uint8_t paired;
     uint8_t slots[MAX_QUESTIONS]; /* The slot of each question. */
 };
 

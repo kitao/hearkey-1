@@ -9,6 +9,9 @@
 
 enum Cue { NO_CUE, CORRECT_CUE, WRONG_CUE, COMPLETE_CUE, FAILED_CUE, CUES };
 
+/* Both strokes and the short room tail fit in this many milliseconds. */
+enum { CHIME_TIME = 350 };
+
 /* The new cue replaces the one that sounds. NO_CUE brings silence. */
 void cue_start(enum Cue cue);
 

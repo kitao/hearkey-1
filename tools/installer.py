@@ -5,6 +5,7 @@ from build_web import read, replace_once
 
 
 MESSAGES = {
+    "无": "None",
     "设备采样读取失败。仍要保存网页中的采样库吗？":
         "The device samples could not be read. Save the browser’s sample bank anyway?",
     "将覆盖所有音色并恢复 128 个出厂音色。若已安装 V15，仅恢复音色。":

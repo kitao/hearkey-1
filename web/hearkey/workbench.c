@@ -20,8 +20,8 @@ const void *groove_screen_web_targets(void)
     const struct Label *labels = canvas_labels();
     for (int i = 0; i < canvas_label_count(); i++) {
         targets[i] = (struct Target){.x = labels[i].x, .y = labels[i].y,
-                                     .width = canvas_width(labels[i].text),
-                                     .height = CELL_HEIGHT, .index = i, .owner = labels[i].color};
+                                     .width = label_width(&labels[i]),
+                                     .height = label_height(&labels[i]), .index = i, .owner = labels[i].color};
         strcpy(targets[i].text, labels[i].text);
     }
     return targets;

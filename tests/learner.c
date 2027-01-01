@@ -159,13 +159,19 @@ void await_end_of(const char *text)
 
 struct Question await_music(void)
 {
-    if (!find_label("Your turn")) await("Answer anytime");
+    if (SHORT_COURSE) {
+        await(BLANK);
+        /* A known part already accepts keys while its cadence plays. */
+        await_end_of("Skip");
+    } else if (!find_label("Your turn")) await("Answer anytime");
     return question_due();
 }
 
 int is_turn(void)
 {
-    return (find_label("Answer anytime") || find_label("Your turn")) && !(board.lit_buttons >> PLAY & 1);
+    if (board.lit_buttons >> PLAY & 1) return 0;
+    if (SHORT_COURSE) return find_label(BLANK) != NULL;
+    return find_label("Answer anytime") || find_label("Your turn");
 }
 
 struct Question await_turn(void)
@@ -250,16 +256,18 @@ void save_final_key(int lesson, const char *stage)
 
 static int overlap(const struct Label *a, int right_a, const struct Label *b, int right_b)
 {
-    return a->text[0] && b->text[0] && a->y < b->y + CELL_HEIGHT && b->y < a->y + CELL_HEIGHT &&
+    return a->text[0] && b->text[0] && a->y < b->y + label_height(b) && b->y < a->y + label_height(a) &&
            a->x < right_b && b->x < right_a;
 }
 
 static int has_ink(const struct Label *label, int place)
 {
-    int left = label->x + place * CELL_WIDTH;
-    for (int y = label->y; y < label->y + CELL_HEIGHT; y++)
-        for (int x = left; x < left + CELL_WIDTH; x++)
-            if (board.pixels[y * SCREEN_SIZE + x] == label->color) return 1;
+    int step = label_width(label) / (int)strlen(label->text);
+    int left = label->x + place * step;
+    int color = label->color;
+    for (int y = label->y; y < label->y + label_height(label); y++)
+        for (int x = left; x < left + step; x++)
+            if (board.pixels[y * SCREEN_SIZE + x] == color) return 1;
     return 0;
 }
 
@@ -267,9 +275,69 @@ static void check_label(const struct Label *label, int right)
 {
     if (!label->text[0]) return;
     int inside = label->x >= MARGIN && right <= SCREEN_SIZE - MARGIN && label->y >= 0 &&
-                 label->y + CELL_HEIGHT <= SCREEN_SIZE;
+                 label->y + label_height(label) <= SCREEN_SIZE;
     CHECK(inside, "%s: \"%s\" leaves the margins", heading(), label->text);
     if (!inside) return;
+    if (label->legend) {
+        int dots = 0;
+        const uint16_t *key = board.pixels + label->y * SCREEN_SIZE + label->x;
+        int dial = label->legend == KEY_SELECT || label->legend == KEY_KNOB_1;
+        int gesture = label->legend == GESTURE_HOLD || label->legend == GESTURE_TAP;
+        if (label->legend == UNSAVED) {
+            CHECK(right - label->x == 60 && label->color == CAUTION, "warning outside five cells");
+            unsigned occupied = 0;
+            for (int y = 0; y < 16; y += 2)
+                for (int x = 0; x < 60; x += 2)
+                    if (key[y * SCREEN_SIZE + x] == CAUTION) occupied |= 1U << (x / 2);
+            CHECK(occupied == 0x1dddddee, "missing warning glyphs, got %x", occupied);
+            return;
+        }
+        int button = !dial && !gesture;
+        CHECK(right - label->x == (gesture ? 36 : 48), "%s: wrong width of %s", heading(), label->text);
+        int offset = dial ? 9 : label->legend == KEY_SEL ? 6 : 4;
+        if (gesture) offset = label->legend == GESTURE_HOLD ? 1 : 3;
+        unsigned columns = 0, rows[4] = {0};
+        int color = label->color;
+#ifdef HEARKEY_SHORT_COURSE
+        if (button) color = color == QUIET ? LOCKED_FACE : BUTTON_FACE;
+#endif
+        for (int y = 0; y < 16; y += 2)
+            for (int x = 0; x < right - label->x; x += 2) {
+                int pixel = key[y * SCREEN_SIZE + x];
+                CHECK(pixel == color || pixel == PAPER, "%s: wrong ink on %s", heading(), label->text);
+                if (dial && x < 18) {
+                    static const char *const face[] = {
+                        "..###....", ".####....", "####.##..", "###.###..",
+                        "#######..", ".#####...", "..###....", "........."
+                    };
+                    CHECK(pixel == (face[y/2][x/2] == '#' ? color : PAPER),
+                          "%s: missing dial or pointer on %s", heading(), label->text);
+                    continue;
+                }
+                if (button && (!y || y >= 12 || !x || x == 46)) {
+                    int corner = (!x || x == 46) && (!y || y == 12);
+                    CHECK(pixel == (corner || y == 14 ? PAPER : color),
+                          "%s: broken button edge on %s", heading(), label->text);
+                }
+                if (!button ? pixel != PAPER : (x && x < 46 && y < 14 && pixel == PAPER)) {
+                    int col = x / 2 - offset;
+                    CHECK(col >= 0 && col < 15, "%s: off-center %s", heading(), label->text);
+                    if (col >= 0 && col < 15) {
+                        columns |= 1U << col;
+                        rows[col / 4] |= 1U << (y / 2);
+                    }
+                }
+                dots += pixel != PAPER;
+            }
+        if (button) dots = 24 * 7 - 4 - dots;
+        CHECK(dots > 20 && dots < 72, "%s: missing letters on %s", heading(), label->text);
+        int letters = label->legend == KEY_SEL || label->legend == GESTURE_TAP ? 3 : 4;
+        unsigned expected = letters == 3 ? 0x777 : label->legend == KEY_KNOB_1 ? 0x6ef7 : 0x7777;
+        CHECK(columns == expected, "%s: uneven lettering %s", heading(), label->text);
+        for (int i = 0; i < letters; i++)
+            CHECK(rows[i] == 0x3e, "%s: uneven baseline in %s", heading(), label->text);
+        return;
+    }
     for (int i = 0; label->text[i]; i++)
         CHECK(label->text[i] == ' ' || has_ink(label, i), "%s: %d of \"%s\" is not drawn",
               heading(), i, label->text);
@@ -279,11 +347,38 @@ void check_screen(void)
 {
     const struct Label *labels = canvas_labels();
     int count = canvas_label_count(), right[MAX_LABELS];
+    if (SHORT_COURSE) {
+        for (int y = 0; y < SCREEN_SIZE; y++)
+            CHECK(board.pixels[y * SCREEN_SIZE] == PAPER &&
+                  board.pixels[(y + 1) * SCREEN_SIZE - 1] == PAPER,
+                  "%s: LCD ground changes at row %d", heading(), y);
+    }
     CHECK(count < MAX_LABELS, "%s: the screen is full", heading());
     for (int i = 0; i < count; i++) {
         const struct Label *label = &labels[i];
-        right[i] = label->x + canvas_width(label->text);
+        right[i] = label->x + label_width(label);
         check_label(label, right[i]);
+        if (SHORT_COURSE)
+            CHECK(label->x % 12 == 0 && label->y % 16 == 0 && right[i] % 12 == 0 &&
+                  label_height(label) % 16 == 0,
+                  "%s: %s off the character grid at %d,%d", heading(), label->text, label->x, label->y);
+        if (SHORT_COURSE && label->legend && label->x == MARGIN)
+            CHECK(i + 1 < count && labels[i + 1].y == label->y &&
+                  labels[i + 1].x == MARGIN + LEGEND_WIDTH + CELL_WIDTH,
+                  "%s: %s action outside its column", heading(), label->text);
+        if (SHORT_COURSE && !strcmp(label->text, "PLAY") && label->x == MARGIN)
+            CHECK(label->legend == KEY_PLAY && (label->y == 176 ||
+                  (label->y == 160 && i + 1 < count && labels[i + 1].legend == GESTURE_HOLD)),
+                  "%s: PLAY moved", heading());
+        if (SHORT_COURSE && label->text[0]) {
+            for (int j = 0; j < count; j++) {
+                if (labels[j].text[0]) continue;
+                int rule = labels[j].y;
+                CHECK(label->y >= rule + CELL_HEIGHT || label->y + label_height(label) <= rule ||
+                      label->x >= labels[j].x + label_width(&labels[j]) + CELL_WIDTH || right[i] + CELL_WIDTH <= labels[j].x,
+                      "%s: %s crowds divider at %d", heading(), label->text, rule);
+            }
+        }
         for (int j = 0; j < i; j++)
             CHECK(!overlap(label, right[i], &labels[j], right[j]),
                   "%s: \"%s\" covers \"%s\"", heading(),
@@ -313,7 +408,7 @@ int dots(void)
 
 int rings(void)
 {
-    return count_pictures(RING, INK);
+    return count_pictures(RING, SHORT_COURSE ? NUMBER : INK);
 }
 
 int empty_dots(void)
@@ -369,6 +464,8 @@ static int read_name(const char **text)
 static int is_name(const struct Label *label)
 {
     enum { MIDDLE = 113 };
+    if (SHORT_COURSE) return label->y >= 112 && label->y < 144 &&
+                             (label->color == PITCH || label->color == CAUTION);
     return label->y < MIDDLE && (label->color == PITCH || label->color == CAUTION);
 }
 
@@ -385,7 +482,8 @@ int marked_name(void)
 int read_names(const struct Question *question, int classes[MAX_NOTES])
 {
     struct Key key = question->key;
-    int count = 0, home = question->is_sung ? (key.is_minor ? relative_key(key) : key).tonic : 0;
+    int home = !SHORT_COURSE && question->is_sung ? (key.is_minor ? relative_key(key) : key).tonic : 0;
+    int count = 0;
     for (int i = 0; i < canvas_label_count(); i++) {
         const struct Label *label = &canvas_labels()[i];
         const char *text = label->text;

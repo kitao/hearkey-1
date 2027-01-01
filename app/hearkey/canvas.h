@@ -7,9 +7,17 @@
 
 #include <stdint.h>
 
-enum { CELL_WIDTH = 12, CELL_HEIGHT = 14, MAX_COLUMNS = 19, MAX_LABELS = 64 };
+#ifdef HEARKEY_SHORT_COURSE
+enum { COLUMNS = 20, ROWS = 15, DOT_SIZE = 2, CELL_HEIGHT = 8 * DOT_SIZE };
+#else
+enum { CELL_HEIGHT = 14 };
+#endif
+enum { CELL_WIDTH = 12, MAX_COLUMNS = 19, MAX_LABELS = 64 };
 
 /* RGB565. */
+#ifdef HEARKEY_SHORT_COURSE
+#include "study_colors.h"
+#else
 enum Color {
     PAPER = 0x0862,
     LINE = 0x3188,
@@ -25,6 +33,8 @@ enum Color {
     LOVE = 0xfb0d     /* Hearts. */
 };
 
+#endif
+
 /* Pictures are characters of the font. A flat is drawn for "~". */
 #define HEART "\1"
 #define EMPTY_HEART "\2"
@@ -35,13 +45,19 @@ enum Color {
 #define NOTE "\7"
 #define CURSOR "\10"
 #define LIT_KEY "\13"
-#define REST "\14" /* Half as wide as the others. */
+#define REST "\14" /* A chord for listening only. */
+#define REST_PAIR "\17" /* Two adjacent listening chords in a full row. */
 #define PLUS_MINUS "\16"
+
+/* The panel's legends are single pictures with a spoken name. */
+enum Legend { NO_LEGEND, KEY_SEL, KEY_PLAY, KEY_SELECT, KEY_HOME, KEY_KNOB_1, GESTURE_HOLD, GESTURE_TAP, UNSAVED };
+enum { LEGEND_WIDTH = 4 * CELL_WIDTH, GESTURE_WIDTH = 3 * CELL_WIDTH, WARNING_WIDTH = 5 * CELL_WIDTH };
 
 /* A label without text is a rule. */
 struct Label {
     uint8_t x, y;
     uint16_t color;
+    uint8_t scale, legend;
     char text[MAX_COLUMNS + 1];
 };
 
@@ -49,10 +65,14 @@ void canvas_init(void);
 
 /* Begin a new frame. */
 void canvas_clear(void);
+int label_width(const struct Label *label);
+int label_height(const struct Label *label);
 
 /* Text that reaches the right edge is cut off there. Returns where it ends. */
+int canvas_scaled(int x, int y, enum Color color, const char *text, int scale);
 int canvas_text(int x, int y, enum Color color, const char *text);
 int canvas_width(const char *text);
+int canvas_control(int x, int y, enum Color color, enum Legend legend);
 
 /* A thin line across the screen. */
 void canvas_rule(int y);

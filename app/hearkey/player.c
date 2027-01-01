@@ -88,6 +88,11 @@ int player_time(void)
     return elapsed;
 }
 
+void player_shorten_rest(int duration)
+{
+    if (duration < length) length = duration;
+}
+
 int player_is_done(void)
 {
     return elapsed >= length;

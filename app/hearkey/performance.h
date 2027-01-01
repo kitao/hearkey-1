@@ -14,6 +14,8 @@ enum LeadIn {
     REFERENCE,
     KEY_AND_REFERENCE,       /* I–V–I and the tonic. */
     SLOW_KEY_AND_REFERENCE,
+    SLOW_CHORDS,             /* Establish a fresh key without an isolated pitch. */
+    NEW_CHORDS,              /* Establish the key for the next question. */
 };
 
 void perform_example(const struct Question *question, enum LeadIn before_music, int before,

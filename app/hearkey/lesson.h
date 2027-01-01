@@ -8,12 +8,20 @@
 #include "songs.h"
 
 /* Twelve right answers complete a lesson, and the third miss fails it. */
-enum { LESSONS = 465, QUESTIONS = PHRASES, HEARTS = 3, MAX_SUBJECTS = 5 };
+#ifdef HEARKEY_SHORT_COURSE
+enum { SHORT_COURSE = 1, LESSONS = 184 };
+#else
+enum { SHORT_COURSE = 0, LESSONS = 465 };
+#endif
+enum { QUESTIONS = PHRASES, HEARTS = 3, MAX_SUBJECTS = 5 };
 
 enum Kind {
     SUBJECT, /* One subject by itself. */
     REVIEW,  /* Several subjects, mixed. */
     SONG,    /* Twelve phrases that follow each other. */
+    SOLO,    /* An unaccompanied note or pair in one register. */
+    STUDY,   /* A focus and a related return, one passage per question. */
+    DUET,    /* Six phrases. Each part earns its own dot. */
 };
 
 /* The keys of a lesson by the number of their sharps or flats. */
@@ -31,10 +39,14 @@ struct Lesson {
     uint8_t subjects[MAX_SUBJECTS]; /* They take turns. */
     const struct Form *form;        /* The songs at the end have a form instead ... */
     const char *format;             /* ... and ask for the same in each phrase. */
+    uint8_t return_traits;          /* Additional backing for a return. */
+    struct KeyRange return_keys;   /* Range for the second subject of a study. */
 };
 
 /* Lessons are numbered from one. */
 extern const struct Lesson lessons[LESSONS + 1];
+
+const char *return_title(const struct Lesson *lesson);
 
 /* How many subjects take turns. */
 int subject_count(const struct Lesson *lesson);

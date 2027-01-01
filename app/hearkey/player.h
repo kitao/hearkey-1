@@ -14,6 +14,9 @@ void player_add(int track, int pitch, int start, int end);
 /* Silence after the last note. */
 void player_rest(int time);
 
+/* End a rest early, retaining the time already spent in it. */
+void player_shorten_rest(int duration);
+
 /* Let the time pass, and then start and stop the notes that are due. */
 void player_advance(uint32_t now);
 void player_play(void);

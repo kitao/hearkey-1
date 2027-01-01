@@ -57,6 +57,10 @@ void sound_init(void)
     }
     set_program(GUIDE_TRACK, PIANO.program);
     set_program(KEYBOARD_TRACK, PIANO.program);
+#ifdef HEARKEY_SHORT_COURSE
+    /* Leave the keys about 2.5 dB behind an isolated question. */
+    send(KEYBOARD_TRACK, CONTROL_CHANGE, CHANNEL_VOLUME, 75);
+#endif
 }
 
 void sound_set_instrument(int track, struct Instrument instrument)

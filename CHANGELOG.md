@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 (2027-01-02)
+
+- The new [184-lesson course](curriculum/shorter-course.md) starts with single notes and pairs and ends with unfamiliar jazz and J-pop phrases.
+- Short chords establish the key before each new question unless finding the key is the exercise.
+- The new display shows pitch choices and progress. Tap **PLAY** to resume a paused lesson or hold it to start over.
+
 ## 0.8.2 (2026-12-29)
 
 The FM-1 app is identical to 0.8.0 and 0.8.1. If HearKey-1 is already running, you don’t need to reinstall it.

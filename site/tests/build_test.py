@@ -145,7 +145,8 @@ def check_site(site):
     assert "Computer keys use US positions" not in text
     assert "preview-play" not in page.ids
     assert "Web Simulator" in text and "Webシミュレーター" in text
-    assert "465 lessons" in text and "465レッスン" in text
+    assert '<meta property="og:image:alt" content="The FM-1 keyboard and display during Lesson 1" />' in text
+    assert "184 lessons" in text and "184レッスン" in text
     assert "ear training app" in text and "耳コピ練習アプリ" in text
     assert "app/" not in page.links and "source.zip" not in text
     assert not {"#install", "#installation"}.intersection(page.links)

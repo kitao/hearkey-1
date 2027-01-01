@@ -13,7 +13,22 @@ enum {
     ATTACK = FRAMES(3),
     RELEASE = FRAMES(8),
     FULL = 256,
+#ifdef HEARKEY_SHORT_COURSE
+    BELL_START = 38,
+    BELL_LEVEL = 626,
+    CALL_LEVEL = 738,
+    CHORD_LEVEL = 608,
+    FALL_LEVEL = 1016,
+    QUIET = 228, /* A new strike can lower a verdict by at most 1 dB. */
+#else
+    BELL_START = 12,
+    BELL_LEVEL = 290,
+    CALL_LEVEL = 750,
+    CHORD_LEVEL = 616,
+    FALL_LEVEL = 1000,
     QUIET = 88,
+#endif
+    SECOND_BELL = BELL_START + 116,
     QUIET_TIME = FRAMES(60),
     ROOM_TAIL = FRAMES(75),
     ROOM_SIZE = 1024,
@@ -50,10 +65,10 @@ struct Jingle {
 static const struct Jingle jingles[CUES] FM1_AUDIO_DATA = {
     /* A bright stroke and a rounder one below it. */
     [CORRECT_CUE] = {1, {
-        {12, 92, 290, THIRD, 0, BELL},
-        {12, 35, 145, THIRD, METAL, PURE},
-        {128, 116, 290, TONIC, 0, BELL},
-        {128, 35, 145, TONIC, METAL, PURE}
+        {BELL_START, 92, BELL_LEVEL, THIRD, 0, BELL},
+        {BELL_START, 35, BELL_LEVEL / 2, THIRD, METAL, PURE},
+        {SECOND_BELL, 116, BELL_LEVEL, TONIC, 0, BELL},
+        {SECOND_BELL, 35, BELL_LEVEL / 2, TONIC, METAL, PURE}
     }},
     /* Two low pulses, after the wrong note has been heard. */
     [WRONG_CUE] = {0, {
@@ -62,18 +77,18 @@ static const struct Jingle jingles[CUES] FM1_AUDIO_DATA = {
     }},
     /* The dominant and the leading tone rise into the last key of the lesson. */
     [COMPLETE_CUE] = {1, {
-        {12, 78, 750, ROOT, PERFECT_FIFTH, BRASS, 1},
-        {90, 78, 750, ROOT, MAJOR_SEVENTH, BRASS, 1},
-        {168, 700, 616, ROOT, OCTAVE, BRASS},
-        {168, 700, 308, ROOT, 0, PURE},
-        {168, 700, 308, ROOT_THIRD, 0, PURE},
-        {168, 700, 154, ROOT, PERFECT_FIFTH, PURE}
+        {12, 78, CALL_LEVEL, ROOT, PERFECT_FIFTH, BRASS, 1},
+        {90, 78, CALL_LEVEL, ROOT, MAJOR_SEVENTH, BRASS, 1},
+        {168, 700, CHORD_LEVEL, ROOT, OCTAVE, BRASS},
+        {168, 700, CHORD_LEVEL / 2, ROOT, 0, PURE},
+        {168, 700, CHORD_LEVEL / 2, ROOT_THIRD, 0, PURE},
+        {168, 700, CHORD_LEVEL / 4, ROOT, PERFECT_FIFTH, PURE}
     }},
     /* A chord of D minor falls to its lowest note. */
     [FAILED_CUE] = {0, {
-        {55, 105, 1000, ZERO, 69, BRASS},
-        {160, 105, 1000, ZERO, 65, BRASS},
-        {265, 210, 1000, ZERO, 62, BRASS}
+        {55, 105, FALL_LEVEL, ZERO, 69, BRASS},
+        {160, 105, FALL_LEVEL, ZERO, 65, BRASS},
+        {265, 210, FALL_LEVEL, ZERO, 62, BRASS}
     }}
 };
 

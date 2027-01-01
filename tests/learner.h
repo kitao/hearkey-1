@@ -54,7 +54,11 @@ void complete_lesson(void);
 int has_passed(void);
 
 /* Workbench snapshots from the simulated board. */
-#ifdef TEST_SCANNER
+#if defined(HEARKEY_SHORT_COURSE) && defined(TEST_SCANNER)
+#define RECORDS "build/tests/short/scanner"
+#elif defined(HEARKEY_SHORT_COURSE)
+#define RECORDS "build/tests/short"
+#elif defined(TEST_SCANNER)
 #define RECORDS "build/tests/scanner"
 #elif defined(HEARKEY_CHECKPOINT_TRIAL)
 #define RECORDS "build/tests/checkpoint"

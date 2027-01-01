@@ -102,6 +102,53 @@ static void play(struct Pair *pair, struct Attempt a, struct Record r, unsigned 
         for (int i = 0; i < STRATEGIES; i++) pair->passes[i] += (remaining >> i) & 1;
 }
 
+#ifdef HEARKEY_SHORT_COURSE
+/* Run the same guesses against the single-note lessons. Include every pair,
+ * since a player can confuse a new pitch with a returning neighbor too. */
+int main(void)
+{
+    enum { RUNS = 2500 };
+    const int triad[] = {0, 4, 7}, scale[] = {0, 2, 4, 5, 7, 9, 11};
+    int over = 0, regressions = 0;
+    for (int lesson = 1; lesson <= 6; lesson++) {
+        const int *notes = lesson <= 2 ? triad : scale;
+        int count = 3 + 2 * ((lesson - 1) / 2);
+        for (int i = 0; i < count; i++) for (int j = i + 1; j < count; j++) {
+            struct Pair pair = {notes[i], notes[j]}, original = pair;
+            int new_i = count == 3 || (count == 5 ? i == 1 || i == 3 : i >= 5);
+            int new_j = count == 3 || (count == 5 ? j == 1 || j == 3 : j >= 5);
+            for (uint32_t k = 1; k <= RUNS; k++) {
+                struct Attempt a = attempt_start(lesson, k * 1327217885u);
+                struct Record r = {.coin = a.seed ^ 0x192081u};
+                play(&pair, a, r, (1u << STRATEGIES) - 1);
+                if (new_i && new_j) {
+                    /* Same starts and guesses with comparison feedback disabled. */
+                    a.note_plan &= ~COMPARE_MISSES;
+                    play(&original, a, r, (1u << COIN) | (1u << COUNT));
+                }
+            }
+            if ((new_i && pair.passes[NEW]) || (new_j && pair.passes[FAMILIAR]) ||
+                (new_i && new_j && (pair.passes[COUNT] >= original.passes[COUNT] ||
+                                    pair.passes[COIN] >= original.passes[COIN]))) {
+                fprintf(stderr, "L%d %d/%d missed a new pitch or lost the comparison benefit\n",
+                        lesson, notes[i], notes[j]);
+                regressions++;
+            }
+            int worst = 0;
+            for (int k = 0; k < STRATEGIES; k++)
+                if (pair.passes[k] > pair.passes[worst]) worst = k;
+            printf("L%d %d/%d in %d: coin %d, count %d, fixed %d/%d, max %d (strategy %d)\n",
+                   lesson, notes[i], notes[j], RUNS, pair.passes[COIN], pair.passes[COUNT],
+                   pair.passes[FAMILIAR], pair.passes[NEW], pair.passes[worst], worst);
+            /* Report the earlier benchmark separately from program errors.
+             * It tested two calls per question after the opening four. */
+            if (100 * pair.passes[worst] >= 3 * RUNS) over++;
+        }
+    }
+    printf("Opening pairs with a strategy passing at least 3 percent: %d (review separately)\n", over);
+    return regressions != 0;
+}
+#else
 int main(int argc, char **argv)
 {
     if (argc != 5) return 2;
@@ -141,3 +188,4 @@ int main(int argc, char **argv)
         printf(" %d\n", coverage);
     }
 }
+#endif

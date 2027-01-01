@@ -2,6 +2,7 @@
 #include "arranger.h"
 
 #include "dice.h"
+#include "lesson.h"
 
 /* The registers from low to high. The bass is always the lowest sound. Where it has to be
  * played, it gets more room, and the chords lie above it. */
@@ -93,6 +94,11 @@ static void set_times(const struct Score *score, struct Tune *tune)
         int resolves = i && line->is_held && line->cells[i] == line->cells[0] + 1;
         int tick = resolves ? TICKS_PER_BEAT : lag;
         int left = notes_in_cell(line, line->cells[i]) - 1;
+        if (score->arrangement->scale_registers && line->count == 2 && left == 1) {
+            tune->times[i++] = bar->at;
+            tune->times[i++] = bar->at + bar->length / 2;
+            continue;
+        }
         tune->times[i++] = bar->at + tick++;
         for (; left; tick++)
             if (roll(bar->length - tick) < left) {
@@ -195,6 +201,7 @@ static void place_tunes(struct Score *score, int reference)
     struct Range target = low ? bass : melody;
     if (score->arrangement->scale_registers) {
         int lower = roll(REGISTER_CHANCES) < score->arrangement->lower_chance;
+        target.is_even = 0;
         target.lowest = reference - (lower ? PERFECT_FOURTH : 0);
         target.highest = target.lowest + OCTAVE - 1;
     }
@@ -284,20 +291,29 @@ static enum Pattern draw_pattern(const struct Arrangement *arrangement)
     return arrangement->is_busy ? roll_between(REPEATED, SPREAD) : HELD;
 }
 
-static void strike(struct Question *question, const int8_t *pitches, int count, struct Bar bar,
-                   enum Pattern pattern)
+/* Use a softer, distinct instrument for every ungraded chord, including
+ * its low note. Both parts of the passage keep the same orchestration. */
+static enum Voice chord_voice(const struct Score *score, int i)
+{
+    if (SHORT_COURSE && score->phrase->format.chords && !score->phrase->harmony.cells[i].is_asked)
+        return SECOND;
+    return CHORDS;
+}
+
+static void strike(struct Question *question, enum Voice voice, const int8_t *pitches, int count,
+                   struct Bar bar, enum Pattern pattern)
 {
     int half = bar.length / 2, again = pattern == SYNCOPATED ? half - 1 : half;
     if (pattern == SPREAD) {
         for (int tick = 0; tick < bar.length; tick++)
-            add_sound(question, CHORDS, pitches[tick % count], bar.at + tick, 1);
+            add_sound(question, voice, pitches[tick % count], bar.at + tick, 1);
         return;
     }
     for (int i = 0; i < count; i++) {
         int first_length = pattern == HELD ? bar.length : again;
-        add_sound(question, CHORDS, pitches[i], bar.at, first_length);
+        add_sound(question, voice, pitches[i], bar.at, first_length);
         if (pattern != HELD)
-            add_sound(question, CHORDS, pitches[i], bar.at + again, bar.length - again);
+            add_sound(question, voice, pitches[i], bar.at + again, bar.length - again);
     }
 }
 
@@ -328,7 +344,7 @@ static void add_pad(struct Question *question, const struct Score *score, int ce
     uint16_t tones = score->phrase->harmony.cells[cell].chord.upper;
     int count = collect(move_tones(tones, score->arrangement->shift), lowest, pitches);
     if (count == 1) pitches[count++] = pitches[0] + OCTAVE;
-    strike(question, pitches, count, score->bars[cell], pattern);
+    strike(question, CHORDS, pitches, count, score->bars[cell], pattern);
 }
 
 /* The upper notes of a chord to play, from the lowest to the highest. The highest is one that all
@@ -388,7 +404,7 @@ static void add_chords(struct Question *question, const struct Score *score)
     for (int i = 0; i < score->phrase->harmony.count; i++) {
         const struct Voicing *chord = &score->chords[i];
         if (score->phrase->format.chords)
-            strike(question, chord->pitches, chord->count, score->bars[i], pattern);
+            strike(question, chord_voice(score, i), chord->pitches, chord->count, score->bars[i], pattern);
         else add_pad(question, score, i, pattern);
     }
 }
@@ -407,7 +423,7 @@ static void add_basses(struct Question *question, const struct Score *score)
     if (!has_basses(score)) return;
     for (int i = 0; i < score->phrase->harmony.count; i++) {
         int backing = format->bass && !score->phrase->harmony.cells[i].is_asked;
-        enum Voice voice = format->chords || backing ? CHORDS : BASS;
+        enum Voice voice = format->chords || backing ? chord_voice(score, i) : BASS;
         struct Bar bar = time_of_bass(score, i), then = time_of_link(score, i);
         add_sound(question, voice, score->basses[i], bar.at, bar.length);
         if (score->links[i] != NONE)
@@ -541,12 +557,11 @@ static void ask_home(struct Question *question, const struct Score *score)
         .at = score->end, .length = 2 * TICKS_PER_BEAT, .pitch = question->last_key.tonic});
 }
 
-static enum Task choose_task(const struct Arrangement *arrangement)
+static enum Task task_for(struct Format format, int second)
 {
-    const struct Format *format = &arrangement->phrase->format;
-    if (format->asks_home) return PLAY_HOME;
-    if (format->melody && !arrangement->asks_second) return PLAY_MELODY;
-    return format->chords ? PLAY_CHORDS : PLAY_BASS;
+    if (format.asks_home) return PLAY_HOME;
+    if (format.melody && !second) return PLAY_MELODY;
+    return format.chords ? PLAY_CHORDS : PLAY_BASS;
 }
 
 static void ask_task(struct Question *question, const struct Score *score)
@@ -629,6 +644,10 @@ static void balance(struct Question *question, int is_busy)
             int backing = question->task == PLAY_BASS ? 5 : 7;
             instrument->level = instrument->level * backing / 10;
         }
+        /* A chord already sums several notes. Cancel the single-line
+         * boost for its whole ensemble, preserving the internal balance. */
+        if (SHORT_COURSE && (question->task == PLAY_CHORDS || question->task == PLAY_HOME))
+            instrument->level = (instrument->level * 2 + 1) / 3;
     }
 }
 
@@ -641,7 +660,8 @@ static void set_reference(struct Question *question, const struct Score *score)
     question->key = moved_key(score, harmony->cells[0].key);
     question->last_key = moved_key(score, harmony->last_key);
     question->hides_home = question->task == PLAY_HOME && !harmony->last_change;
-    if (question->hides_home) question->key = key_on(named_notes[roll(sizeof named_notes)], 0);
+    if (question->hides_home)
+        question->key = key_on(SHORT_COURSE ? 0 : named_notes[roll(sizeof named_notes)], 0);
 }
 
 void arrange(struct Question *question, const struct Arrangement *arrangement)
@@ -652,7 +672,8 @@ void arrange(struct Question *question, const struct Arrangement *arrangement)
     const struct Phrase *phrase = arrangement->phrase;
     static struct Score score;
     score = (struct Score){.arrangement = arrangement, .phrase = phrase};
-    *question = (struct Question){.task = choose_task(arrangement), .beats = arrangement->beats};
+    *question = (struct Question){.task = task_for(phrase->format, arrangement->asks_second),
+                                  .beats = arrangement->beats};
     question->voice = voices[question->task];
     question->octave = question->task == PLAY_BASS ? -1 : 0;
     question->is_second_part = arrangement->asks_second;

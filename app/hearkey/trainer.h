@@ -41,6 +41,7 @@ struct Trainer {
     uint8_t examples_left;     /* They come before the first question. */
     struct Key last_key_heard; /* No tonic before the first music. */
     uint8_t is_in_flow;        /* The last thing that the learner did was right. */
+    uint8_t reference_requested; /* SEL pressed during this question. */
     uint8_t silent_resume;     /* The question has no hearings left on return. */
     uint8_t reading_contacts;  /* The current scan list predates any music it requests. */
     uint8_t completed_course;  /* This answer finished the last outstanding lesson. */
@@ -93,7 +94,7 @@ void save_answer(const struct Trainer *trainer);
 void shift_octave(struct Trainer *trainer, int octaves);
 
 /* The reference helps to find the first key. A lamp shows it, except while an answer is
- * performed, and SEL sounds it as soon as the lead-in is over, in which it comes by itself. */
+ * performed. In the study a comparison pitch is available on demand during the question. */
 int has_reference(const struct Trainer *trainer);
 int is_reference_lit(const struct Trainer *trainer);
 int can_sound_reference(const struct Trainer *trainer);

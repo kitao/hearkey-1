@@ -77,6 +77,38 @@
 #define TWO_TRIADS_OF_A_SONG "1 4 ; 4 5 ; 5 1 ; 1 6 ; 6 2 ; 2 5"
 
 const struct Subject subjects[SUBJECTS] = {
+#ifdef HEARKEY_SHORT_COURSE
+    [DO_MI_SOL] = {"M1", MAJOR_KEYS, "*135", "1", .focus = {.line = "135"}},
+    [LOW_DO_MI_SOL] = {"B1", MAJOR_KEYS, "*135", "1", .focus = {.line = "135"}},
+    [LOW_FIVE] = {"B1", MAJOR_KEYS, "*12345", "1", .focus = {.line = "24"}},
+    [UPPER_FIVE] = {"M1", MAJOR_KEYS, "*12345", "1", .focus = {.line = "24"}},
+    [UPPER_SEVEN] = {"M1", MAJOR_KEYS, "*", "1", .focus = {.line = "67"}},
+    [LOW_SEVEN] = {"B1", MAJOR_KEYS, "*", "1", .focus = {.line = "67"}},
+    [TRIAD_PAIRS] = {"M2", MAJOR_KEYS, "*135 *135", "1", .focus = {.line = "135"}},
+    [LOW_TRIAD_PAIRS] = {"B2", MAJOR_KEYS, "*135 *135", "1", .focus = {.line = "135"}},
+    [FIVE_NOTE_PAIRS] = {"M2", MAJOR_KEYS, "*12345 *12345", "1", .focus = {.line = "24"}},
+    [LOW_FIVE_NOTE_PAIRS] = {"B2", MAJOR_KEYS, "*12345 *12345", "1", .focus = {.line = "24"}},
+    [OVER_PEDAL] = {"M2", MAJOR_KEYS, "* 23456", "1", .traits = PEDAL},
+    [UNDER_HELD_NOTE] = {"B2", MAJOR_KEYS, "* 23456", "1", .lead = "*", .traits = BARE},
+    [UNDER_TRIAD] = {"B2", MAJOR_KEYS, "* 23456", "1^?|4^?|5^?"},
+    [LOW_WIDE_PAIR] = {"B2", MAJOR_KEYS, "* 5678", "1", .lead = "*", .traits = BARE},
+    [LOW_PAIR_IN_KEYS] = {"B2", ALL_KEYS, "* / 2345678", ANY " " ANY},
+    [FIRST_CHROMATIC_PAIR] = {"M2", MAJOR_KEYS, "*x z", "1", .note_plan = SHORT_CHROMATIC_LINES},
+    [FIRST_CHROMATIC_TRIO] = {"M3", MAJOR_KEYS, "*x z z", "1|4|5|6", .note_plan = SHORT_CHROMATIC_LINES},
+    [STEPWISE_LINE] = {"M3", ALL_KEYS, "* 2 2", ANY},
+    [FIRST_BASS_PROGRESSION] = {"B3", ALL_KEYS, 0,
+        "1^? 4^? 5^? ; 6^? 2^? 5^? ; 1^? 5^? 6^?"},
+    [FIRST_MINOR_BASS] = {"B3", MINOR_KEYS, 0,
+        "1^? 4^? 5^? =inversion ; 3^? 2^? 5^? =inversion ; 6^? 5^? 4^? =inversion"},
+    [FIRST_DUET] = {"M3+B2", MAJOR_KEYS, "* 23 23",
+        "1^? 4^? ; 4^? 5^? ; 5^? 1^?", .traits = PEDAL},
+    [MINOR_DUET] = {"M3+B3", MINOR_KEYS, "* 23 345 ; * 345 23",
+        "1^? 4^? 5^? ; 6^? 2^? 5^? ; 4^? 5^? 1^?", .traits = PEDAL},
+    [TRIAD_DUET] = {"M4+H2/3", ALL_KEYS, "* 23 / 23 23", "/4 /5 (1) ; /6 /4 (5) ; /1 /4 (5)"},
+    [SEVENTH_DUET] = {"M4+H1/3", ALL_KEYS, "* 23 23 23", "(1) 57! (1) ; (1) 4*! (5) ; (1) 2*! (5)"},
+    [CHANGING_BASS_DUET] = {"M6+B3", ALL_KEYS, "* 23 / 23 23 / 23 23", "1^? 4^? >0,:4,:5,r 5^? ; 6^? 2^? >0,:4,:5,r 1^?"},
+#endif
+
     /* 1. One and two notes in C */
     [SCALE_DEGREES_1] = {"M1", MAJOR_KEYS, "*135", "1", .traits = COMMON_HOME,
         .example_line = "*3 ; *5", .note_plan = TWO_CALLS},

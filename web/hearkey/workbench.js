@@ -24,7 +24,7 @@ globalThis.FM1SimulatorCore = class extends globalThis.FM1SimulatorCore {
   }
 };
 
-const {SELECT, K1, OCTAVE_DOWN, OCTAVE_UP, SEL, HOME, PLAY, LOWEST_KEY, TRIAL, COLORS} = /*PANEL*/;
+const {SELECT, K1, OCTAVE_DOWN, OCTAVE_UP, SEL, HOME, PLAY, PLAY_HOLD_MS, LOWEST_KEY, TRIAL, SHORT_COURSE, COLORS} = /*PANEL*/;
 const knobs = TRIAL ? [-1, SELECT] : [-1, SELECT, K1];
 const button = index => panel.querySelector(`[data-button="${index}"]`);
 const piano = [...panel.querySelectorAll('.piano-key')];
@@ -92,7 +92,17 @@ function positionPanel() {
   else if (box.top < 0 || box.bottom > innerHeight)
     window.scrollBy(0, box.top - Math.max(0, (innerHeight - box.height) / 2));
 }
-new ResizeObserver(centerPanel).observe(scroll);
+// Keep an active finger on its key. The standalone simulator can also
+// scroll vertically, while the project page owns its reading position.
+let resizePending = false;
+function resizePanel() {
+  resizePending = contacts.size > 0;
+  if (resizePending || !panel.getClientRects().length) return;
+  if (pitches) positionPanel();
+  else centerPanel();
+}
+new ResizeObserver(resizePanel).observe(scroll);
+if (pitches) window.addEventListener('resize', resizePanel);
 button(PLAY).addEventListener('click', positionPanel);
 button(PLAY).addEventListener('pointerup', positionPanel);
 centerPanel();
@@ -115,16 +125,22 @@ panel.addEventListener('pointerdown', event => contacts.add(event.pointerId), tr
 for (const type of ['pointerup', 'pointercancel']) {
   window.addEventListener(type, event => {
     contacts.delete(event.pointerId);
+    if (resizePending) resizePanel();
     revealVerdict();
   }, true);
 }
 window.addEventListener('blur', () => {
   contacts.clear();
+  if (resizePending) resizePanel();
   revealVerdict();
 });
 
+const isMistake = line => /^(Wrong note|Wrong direction|Not the lowest|Bass first)$/.test(line);
+
 function followVerdict(lines) {
   const ended = lines.includes('Your answer') || lines.includes('Hear the answer') ||
+                (SHORT_COURSE && lines.some(line => isMistake(line) ||
+                  (line.includes('♪') && !line.includes('_')))) ||
                 lines.includes('Hear an excerpt') ||
                 lines.some(line => /^(Lesson|Section|Course) (failed|complete)$/.test(line));
   if (ended && !verdict && !hint.hidden) showVerdict = true;
@@ -178,13 +194,53 @@ reportProblem();
  * characters. */
 const PICTURES = {
   '\x01': '♥', '\x02': '♡', '\x03': '●', '\x04': '○', '\x05': '·', '\x06': '_',
-  '\x07': '♪', '\x08': '▶', '\x0b': 'lit key', '\x0c': '–', '\x0e': '±', '~': '♭',
+  '\x07': '♪', '\x08': '▶', '\x0b': 'lit key', '\x0c': '–', '\x0e': '±', '\x0f': '– –', '~': '♭',
 };
 const CUT = 16, SEPARATOR = ' / '.length;
 const display = addText('display', 'none', panel.parentElement);
 display.hidden = true;
 const reading = addText('reading', 'status', panel.parentElement);
 reading.lang = 'en';
+
+/* The SDK queues the first PLAY until audio is ready. Measure that press
+ * from contact, including startup. If a full hold ends before the firmware
+ * has seen it, overlap the release with a second owner of the same button.
+ * The SDK sends only one down/up pair. A tap never gets extended. */
+if (SHORT_COURSE) {
+  const play = button(PLAY);
+  const paused = () => display.textContent.includes('Resume');
+  let pending;
+  function down(event) {
+    if (event.repeat || event.shiftKey || (event.type === 'keydown' && !['Space', 'Enter'].includes(event.code)) ||
+        !paused() || !$('sim-start').disabled ||
+        !play.classList.contains('held')) return;
+    pending = {contact: event.code ?? event.pointerId, start: event.timeStamp};
+  }
+  function up(event) {
+    if (!pending || pending.contact !== (event.code ?? event.pointerId)) return;
+    const elapsed = event.timeStamp - pending.start;
+    pending = undefined;
+    if (elapsed < PLAY_HOLD_MS || !paused() || !play.classList.contains('held')) return;
+    const code = event.code === 'Enter' ? 'Space' : 'Enter';
+    const monitor = new MutationObserver(() => {
+      if (paused() && problem.hidden && play.classList.contains('held')) return;
+      monitor.disconnect();
+      window.dispatchEvent(new KeyboardEvent('keyup', {code}));
+    });
+    monitor.observe(display, {childList: true});
+    monitor.observe(problem, {attributes: true, attributeFilter: ['hidden']});
+    monitor.observe(play, {attributes: true, attributeFilter: ['class']});
+    play.dispatchEvent(new KeyboardEvent('keydown', {code}));
+    pending = undefined;
+  }
+  // Record after the SDK starts audio, and check before it releases PLAY.
+  play.addEventListener('pointerdown', down);
+  play.addEventListener('keydown', down);
+  window.addEventListener('pointerup', up, true);
+  window.addEventListener('keyup', up, true);
+  window.addEventListener('blur', () => { pending = undefined; });
+  play.addEventListener('pointercancel', () => { pending = undefined; });
+}
 
 // A chord on the LCD has no spaces. The row already separates successive groups.
 function spokenNotes(text) {
@@ -203,7 +259,7 @@ function speak(line) {
     .replace(/♪(?: ♪)*/g, run => count(run, '♪') + ' accepted').replaceAll('▶', 'selected');
 }
 
-function describe(row, correction, continuation) {
+function describe(row, correction, continuation, bassFirst) {
   const slot = text => text === '_' || text === '♪';
   const chords = correction && row.some(({text}) => /[A-G][♭#]?[A-G]/.test(text));
   const words = row.map(({text, color, left}, i) => {
@@ -211,15 +267,17 @@ function describe(row, correction, continuation) {
     const gap = previous ? left - previous.left - previous.width : 0;
     // Allow for rounding of the percentages used for Workbench positions.
     if (correction) {
-      const split = previous ? chords || gap > 1.1 * previous.width / previous.text.length : continuation;
+      const step = previous && previous.width / previous.text.length;
+      const split = previous ? gap > (chords || bassFirst ? 0.75 : 1.1) * step : continuation;
       return (split ? 'then ' : '') + (color === COLORS.CAUTION ? 'missed ' : '') + spokenNotes(text);
     }
-    if (/^\d+\/\d+$/.test(text)) return 'part ' + text.replace('/', ' of ');
+    if (/^(Part )?\d+\/\d+$/.test(text)) return 'part ' + text.replace(/^Part /, '').replace('/', ' of ');
     if (color === COLORS.QUIET && (text === 'PLAY' || text === 'SEL')) return text + ' unavailable';
-    if (text === '–' && previous && slot(previous.text)) return 'then ' + text;
+    if (SHORT_COURSE && (text === 'SELECT' || text === 'KNOB 1')) return 'Turn ' + text + ' to browse';
+    if (text.startsWith('–') && previous && slot(previous.text)) return 'then ' + text;
     if (!slot(text)) return text;
     const mark = color === COLORS.ACCENT ? '♪' : '_';
-    const split = previous && (previous.text === '–' ||
+    const split = previous && (previous.text.startsWith('–') ||
       (slot(previous.text) && gap > 0.25 * previous.width));
     return split ? 'then ' + mark : mark;
   });
@@ -249,9 +307,11 @@ function readDisplay() {
   }
   const answer = lines.findIndex(line => line === 'Hear the answer' || line === 'Hear an excerpt');
   const progress = lines.findIndex(line => /^Q\d+\//.test(line));
-  const names = ordered.map((row, i) => answer >= 0 && i > answer && i < progress &&
+  const mistake = lines.findIndex(isMistake);
+  const names = ordered.map((row, i) => ((answer >= 0 && i > answer && i < progress) ||
+    (mistake > progress && progress >= 0 && i > mistake)) &&
     row.every(({color}) => color === COLORS.PITCH || color === COLORS.CAUTION));
-  const words = ordered.map((row, i) => describe(row, names[i], names[i - 1])).join('\n');
+  const words = ordered.map((row, i) => describe(row, names[i], names[i - 1], lines[mistake] === 'Bass first')).join('\n');
   if (reading.textContent !== words) reading.textContent = words;
 }
 new MutationObserver(readDisplay).observe($('sim-lcd-targets'), {

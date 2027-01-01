@@ -43,12 +43,14 @@ int is_performing(const struct Trainer *trainer)
 int has_reference(const struct Trainer *trainer)
 {
     int is_over = trainer->mode == BROWSING || trainer->mode == RESULT;
+    if (SHORT_COURSE) return is_question_open(trainer);
     return !is_over && (present_lead_in() || !is_answer_performed());
 }
 
 /* On replay the learner can already answer during the introductory chords. */
 int is_reference_lit(const struct Trainer *trainer)
 {
+    if (SHORT_COURSE) return trainer->reference_requested && can_sound_reference(trainer);
     return has_reference(trainer) && (is_question_open(trainer) || has_reference_begun());
 }
 
@@ -102,7 +104,7 @@ int is_paused(const struct Trainer *trainer)
 int are_keys_silent(const struct Trainer *trainer)
 {
     int is_between_parts = trainer->mode == CONFIRMING && trainer->progress.attempt.round;
-    return is_paused(trainer) || is_between_parts;
+    return is_paused(trainer) || is_between_parts || (SHORT_COURSE && trainer->mode == CONFIRMING);
 }
 
 int can_resume(const struct Trainer *trainer)
@@ -124,6 +126,14 @@ static enum LeadIn choose_lead_in(const struct Trainer *trainer)
 {
     const struct Question *question = &trainer->question;
     struct Key before = trainer->last_key_heard;
+    const struct Attempt *attempt = &trainer->progress.attempt;
+    if (SHORT_COURSE) {
+        if (question->hides_home) return NO_LEAD_IN;
+        /* A saved hearing does not establish the key after a break. */
+        if (!before.tonic) return SLOW_CHORDS;
+        if (attempt->hearings || attempt->round) return NO_LEAD_IN;
+        return NEW_CHORDS;
+    }
     if (continues_song(trainer)) return NO_LEAD_IN;
     if (question->hides_home || question->is_second_part)
         return before.tonic ? REFERENCE : FIRST_REFERENCE;
@@ -175,7 +185,10 @@ static void begin_question(struct Trainer *trainer)
 static void listen(struct Trainer *trainer, uint32_t now)
 {
     enum LeadIn lead = choose_lead_in(trainer);
-    int delay = lead == NO_LEAD_IN ? 0 : before_music(trainer, now);
+    int delay = lead != NO_LEAD_IN || trainer->buzzing ? before_music(trainer, now) : 0;
+    /* With no cadence, the protected preview must finish before Replay lights up. */
+    if (SHORT_COURSE && lead == NO_LEAD_IN && trainer->play_locked && delay < UNREAD)
+        delay = UNREAD;
     perform_example(&trainer->question, lead, delay, now);
     trainer->last_key_heard = trainer->question.key;
     if (!trainer->reading_contacts && has_question_begun()) {
@@ -264,7 +277,7 @@ static void return_home(struct Trainer *trainer, uint32_t now)
 
 /* The answer. */
 
-/* The chime belongs to the whole question and not to its parts. */
+/* The study confirms each response. A dot still requires the whole question. */
 static void confirm(struct Trainer *trainer, uint32_t now)
 {
     struct Attempt *attempt = &trainer->progress.attempt;
@@ -275,15 +288,15 @@ static void confirm(struct Trainer *trainer, uint32_t now)
     trainer->last_key_heard = trainer->question.last_key;
     trainer->is_in_flow = 1;
     trainer->mode = CONFIRMING;
-    if (!attempt->round) cue_start(CORRECT_CUE);
-    int rest = attempt->round ? BETWEEN_PARTS : AFTER_CORRECT;
-    if (continues_song(trainer) && !is_finished(attempt)) rest += BEFORE_EXAMPLE;
+    if (SHORT_COURSE || !attempt->round) cue_start(CORRECT_CUE);
+    int rest = SHORT_COURSE || attempt->round ? BETWEEN_PARTS : AFTER_CORRECT;
+    if (!SHORT_COURSE && continues_song(trainer) && !is_finished(attempt)) rest += BEFORE_EXAMPLE;
     perform_rest(rest, now);
 }
 
 static void finish_confirmation(struct Trainer *trainer, uint32_t now)
 {
-    if (trainer->progress.attempt.round) go_on(trainer, now);
+    if (SHORT_COURSE || trainer->progress.attempt.round) go_on(trainer, now);
     else return_home(trainer, now);
 }
 
@@ -377,6 +390,10 @@ void press_play(struct Trainer *trainer, uint32_t now)
     if (!can_press_play(trainer) || trainer->play_locked) return;
     if (trainer->early_tones) {
         miss(trainer, now);
+        return;
+    }
+    if (SHORT_COURSE && trainer->mode == CONFIRMING && player_time() < CHIME_TIME) {
+        player_shorten_rest(CHIME_TIME);
         return;
     }
     cue_start(NO_CUE);

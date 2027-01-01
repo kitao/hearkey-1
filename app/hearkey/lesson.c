@@ -2,7 +2,22 @@
 #include <string.h>
 
 #include "lesson.h"
+#ifdef HEARKEY_SHORT_COURSE
+#include "short_workload.inc"
+#include "short_topics.inc"
+#else
 #include "workload.inc"
+#endif
+
+const char *return_title(const struct Lesson *lesson)
+{
+#ifdef HEARKEY_SHORT_COURSE
+    if (lesson->kind == STUDY && subject_count(lesson) == 2) return topics[lesson->subjects[1]];
+#else
+    (void)lesson;
+#endif
+    return NULL;
+}
 
 int has_checkpoint(int lesson)
 {
@@ -26,6 +41,9 @@ int has_checkpoint(int lesson)
 
 const struct Lesson lessons[LESSONS + 1] = {
     {0},
+#ifdef HEARKEY_SHORT_COURSE
+#include "short_course.inc"
+#else
     /* 1. C major, one and two notes */
     {"Scale Degrees #1", IN_C, NEW_SOUND, {SCALE_DEGREES_1}},
     {"Low Notes #1", IN_C, NEW_SOUND, {LOW_NOTES_1}},
@@ -560,6 +578,7 @@ const struct Lesson lessons[LESSONS + 1] = {
      {ALTERED_SCALE, MELODIC_EXTENSIONS, WIDE_RANGE_MELODY}},
     {"J-pop Chord Colors #1", ALL, WHOLE_SONG(120, 1),
      .form = &pop_in_three_keys, .format = "M4+H3/4"},
+#endif
 };
 
 int subject_count(const struct Lesson *lesson)
@@ -571,18 +590,23 @@ int subject_count(const struct Lesson *lesson)
 
 const struct Subject *subject_in(const struct Lesson *lesson, int slot)
 {
+    if (lesson->kind == DUET) slot /= 2;
     return &subjects[lesson->subjects[slot % subject_count(lesson)]];
 }
 
 const char *degree_choices(const struct Lesson *lesson)
 {
-    if (lesson->kind != SUBJECT) return "";
+    if (lesson->kind != SUBJECT && lesson->kind != SOLO) return "";
     const char *line = subject_in(lesson, 0)->line;
     if (!line || *line != '*') return "";
     line++;
     if (!*line) return "1234567";
     size_t n = strspn(line, "1234567");
-    return n >= 2 && !line[n] ? line : "";
+    if (n >= 2 && !line[n]) return line;
+    if (lesson->kind == SOLO && n >= 2 && !strncmp(line + n, " *", 2) &&
+        strlen(line + n + 2) == n && !strncmp(line, line + n + 2, n))
+        return line + n + 2;
+    return "";
 }
 
 static int models(const struct Subject *subject)
@@ -623,6 +647,7 @@ static int parts_in(const struct Lesson *lesson, int slot)
 
 int rounds_in(const struct Lesson *lesson, int slot)
 {
+    if (lesson->kind == DUET) return 1;
     int has_pair = lesson->kind == REVIEW && subject_in(lesson, slot)->traits & IN_PAIRS;
     return parts_in(lesson, slot) * (has_pair ? 2 : 1);
 }
@@ -634,5 +659,6 @@ int phrase_of_round(const struct Lesson *lesson, int slot, int round)
 
 int is_second_part(const struct Lesson *lesson, int slot, int round)
 {
+    if (lesson->kind == DUET) return slot % 2;
     return round % parts_in(lesson, slot);
 }

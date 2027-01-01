@@ -9,6 +9,9 @@
 
 enum { MAX_NAMES_LENGTH = MAX_NOTES * sizeof "Sol#" };
 
+/* Letter name of a scale step in the current key. */
+void append_degree(char *text, struct Key key, int step);
+
 /* Append "F#". */
 void append_tonic(char *text, struct Key key);
 

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
 #include "board.h"
 
+#include <assert.h>
 #include <string.h>
 
 #include "fm1.h"
@@ -158,11 +159,37 @@ void fm1_screen_init(void)
 {
 }
 
+#ifdef HEARKEY_SHORT_COURSE
+static int display_ink(uint16_t value)
+{
+    return value == PAPER || value == QUIET || value == FAINT || value == PITCH ||
+           value == NUMBER || value == ACCENT || value == LOVE || value == CAUTION;
+}
+#endif
+
 int fm1_screen_blit(unsigned x, unsigned y, unsigned width, unsigned height,
                     const uint16_t *pixels, size_t count)
 {
     if (x + width > SCREEN_SIZE || y + height > SCREEN_SIZE || count < width * height) return -1;
     if (board.refusals) return board.refusals--, -1;
+#ifdef HEARKEY_SHORT_COURSE
+    assert(x % 12 == 0 && y % 16 == 0 && width % 12 == 0 && height % 16 == 0);
+    for (unsigned top = 0; top < height; top += 16) {
+        for (unsigned left = 0; left < width; left += 12) {
+            uint16_t first = pixels[top * width + left], second = first;
+            for (unsigned row = top; row < top + 16; row += 2) {
+                const uint16_t *line = pixels + row * width + left;
+                assert(!memcmp(line, line + width, 12 * sizeof *line));
+                for (unsigned col = 0; col < 12; col += 2) {
+                    assert(line[col] == line[col + 1]);
+                    if (line[col] != first && second == first) second = line[col];
+                    assert(line[col] == first || line[col] == second);
+                }
+            }
+            assert(display_ink(first) && display_ink(second));
+        }
+    }
+#endif
     for (unsigned row = 0; row < height; row++)
         memcpy(&board.pixels[(y + row) * SCREEN_SIZE + x], &pixels[row * width], 2 * width);
     return 0;

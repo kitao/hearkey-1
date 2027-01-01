@@ -1,6 +1,6 @@
 """Practice in the finished page with real browsers, their sound and their storage.
 
-Needs Playwright with Chromium and WebKit, and build/hearkey-1.html from tools/build_web.py.
+Needs Playwright with Chromium and WebKit, and build/hearkey-1-legacy.html from tools/build_web.py --legacy.
 The sound is measured inside the page and does not reach the loudspeakers.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -13,7 +13,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGE = ROOT / "build/hearkey-1.html"
+PAGE = ROOT / "build/hearkey-1-legacy.html"
 WIDE = {"viewport": {"width": 1100, "height": 820}}
 SMALL = {"viewport": {"width": 700, "height": 600}, "has_touch": True}
 
@@ -348,7 +348,7 @@ def check_edges(context, page):
         assert lcd_visible(page)
 
 
-def check_phone(context, page):
+def check_phone(context, page, *, short=False):
     learner = Learner(page)
     learner.sees_chosen(1)
 
@@ -373,7 +373,7 @@ def check_phone(context, page):
 
     portrait()
     learner.button("PLAY").tap()
-    learner.sees("Listen first")
+    learner.sees("Q1/12" if short else "Listen first")
     sees_lcd()
     page.set_viewport_size({"width": 667, "height": 375})
     sees_lcd()
@@ -382,10 +382,10 @@ def check_phone(context, page):
       return box.right <= innerWidth && box.bottom <= innerHeight;
     }""", timeout=3000)
     portrait()
-    learner.sees("Hear the melody")
+    learner.sees("C E G" if short else "Hear the melody")
     for i, key in enumerate((1, 25)):
         learner.sees(f"Q{i+1}/{12+i}")
-        learner.sees("Answer anytime")
+        learner.sees("Play 1 note" if short else "Answer anytime")
         hold = i == 1
         if hold:
             page.set_viewport_size({"width": 667, "height": 375})
@@ -631,9 +631,9 @@ def use_two_tabs(context, page):
     learner.sees_chosen(2)
 
 
-def open_page(context):
+def open_page(context, path=PAGE):
     page = context.new_page()
-    page.goto(PAGE.as_uri())
+    page.goto(path.as_uri())
     return page
 
 

@@ -94,6 +94,32 @@ enum SubjectName {
     /* Earlier attempts with a scale tone in the middle. */
     NEIGHBOR_TRIO,
 
+#ifdef HEARKEY_SHORT_COURSE
+    /* Unaccompanied foundations and the first paired passages. */
+    DO_MI_SOL,
+    LOW_DO_MI_SOL,
+    LOW_FIVE,
+    UPPER_FIVE,
+    UPPER_SEVEN,
+    LOW_SEVEN,
+    TRIAD_PAIRS,
+    LOW_TRIAD_PAIRS,
+    FIVE_NOTE_PAIRS,
+    LOW_FIVE_NOTE_PAIRS,
+    OVER_PEDAL,
+    UNDER_HELD_NOTE,
+    UNDER_TRIAD,
+    LOW_WIDE_PAIR,
+    LOW_PAIR_IN_KEYS,
+    FIRST_CHROMATIC_PAIR,
+    FIRST_CHROMATIC_TRIO,
+    STEPWISE_LINE, FIRST_BASS_PROGRESSION,
+    FIRST_MINOR_BASS,
+    FIRST_DUET, MINOR_DUET,
+    TRIAD_DUET,
+    SEVENTH_DUET,
+    CHANGING_BASS_DUET,
+#endif
     SUBJECTS
 };
 

@@ -76,6 +76,9 @@ static void test_chime(void)
         CHECK(origins[THIRD] - origins[TONIC] == (key.is_minor ? MINOR_THIRD : MAJOR_THIRD),
               "the chime of key %d has another third", i);
         CHECK(origins[TONIC] > HIGHEST_KEY, "the chime of key %d lies among the keys", i);
+        struct Shape chime = sound(CORRECT_CUE);
+        CHECK(chime.end < CHIME_TIME && chime.peak < FULL_SCALE * 3 / 4,
+              "chime in key %d ends at %d ms, peak %d", i, chime.end, chime.peak);
     }
     cue_set_key(key_on(C, 0));
     int64_t major = sound(CORRECT_CUE).sum;
@@ -173,6 +176,19 @@ static void test_replacement(void)
 static void test_stepping_back(void)
 {
     enum { MOMENT = SECOND_OF_BLOCKS / 20 };
+#ifdef HEARKEY_SHORT_COURSE
+    for (enum Cue cue = CORRECT_CUE; cue < CUES; cue++) {
+        double reference = sound(cue).energy;
+        cue_start(cue);
+        double energy = 0;
+        for (int i = 0; i < 22; i++) {
+            cue_step_back();
+            energy += listen(MOMENT).energy;
+        }
+        CHECK(energy > reference * 0.78 && energy < reference,
+              "cue %d lost %.2f dB during repeated strikes", cue, 10 * log10(reference / energy));
+    }
+#else
     become_silent();
     cue_start(COMPLETE_CUE);
     listen(SECOND_OF_BLOCKS / 5);
@@ -181,6 +197,7 @@ static void test_stepping_back(void)
     listen(MOMENT / 2);
     int behind = listen(MOMENT / 2).peak;
     CHECK(behind < before / 2, "the cue covers a struck key: %d after %d", behind, before);
+#endif
 }
 
 int main(void)

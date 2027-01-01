@@ -6,5 +6,6 @@
 
 enum Button { OCTAVE_DOWN = 0, OCTAVE_UP = 1, SEL = 3, HOME = 8, PLAY = 12, BUTTONS = 14 };
 enum Knob { SELECT = 0, K1 = 2 };
+enum { PLAY_HOLD_MS = 900 };
 
 #endif

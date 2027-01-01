@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
 #include "performance.h"
 
+#include "lesson.h"
 #include "player.h"
 #include "sound.h"
 
@@ -53,7 +54,8 @@ static int introduce_key(struct Key key, int beat, int at)
     int staccato = beat * 4 / 5, tonic = key.tonic, dominant = tonic + PERFECT_FIFTH;
     play_chord(tonic, tonic, key_third(key), at, at + staccato);
     play_chord(tonic, dominant, MAJOR_THIRD, at + beat, at + beat + staccato);
-    play_chord(tonic, tonic, key_third(key), at + 2 * beat, at + 3 * beat + staccato);
+    int last = SHORT_COURSE ? beat / 2 : staccato;
+    play_chord(tonic, tonic, key_third(key), at + 2 * beat, at + 3 * beat + last);
     return at + 4 * beat;
 }
 
@@ -70,10 +72,12 @@ static int lead_in_to(const struct Question *question, int at)
     last_reference = reference_pitch(question);
     reference_start = 0;
     if (lead_in == NO_LEAD_IN) return at;
-    if (lead_in == KEY_AND_REFERENCE) at = introduce_key(question->key, BEAT, at);
-    if (lead_in == SLOW_KEY_AND_REFERENCE) at = introduce_key(question->key, SLOW_BEAT, at);
+    if (lead_in == KEY_AND_REFERENCE || lead_in == NEW_CHORDS)
+        at = introduce_key(question->key, BEAT, at);
+    if (lead_in == SLOW_KEY_AND_REFERENCE || lead_in == SLOW_CHORDS)
+        at = introduce_key(question->key, SLOW_BEAT, at);
     if (!is_same) reference_start = at;
-    return play_reference(question, at);
+    return SHORT_COURSE ? at : play_reference(question, at);
 }
 
 static void play_sound(const struct Question *question, const struct Sound *sound)
@@ -90,6 +94,14 @@ static void begin(const struct Question *question, enum LeadIn before_music, int
 {
     player_start(now);
     sound_set_band(&question->band);
+    if (SHORT_COURSE) {
+        struct Instrument guide = PIANO;
+        /* Three chords with four notes each, or the single home note
+         * in a correction. The measured chord excess is 8 dB. */
+        if (before_music == SLOW_CHORDS || before_music == NEW_CHORDS)
+            guide.level = guide.level * 2 / 5;
+        sound_set_instrument(GUIDE_TRACK, guide);
+    }
     stroke_count = question->note_count;
     lead_in = before_music;
     question_start = music_start = lead_in_to(question, before);
@@ -180,7 +192,16 @@ static void play_answer(const struct Question *question, int first, int end, int
                         int is_correction)
 {
     int single = is_single_note(question);
-    int track = single ? question->voice : GUIDE_TRACK;
+    int isolate = is_correction && question->task != PLAY_HOME && (single || SHORT_COURSE);
+    int track = single || isolate ? question->voice : GUIDE_TRACK;
+    if (isolate) {
+        /* With the accompaniment removed, start on the first requested attack. */
+        for (int i = 0; i < stroke_count; i++)
+            if (question->notes[i].at >= first) {
+                first = question->notes[i].at;
+                break;
+            }
+    }
     music_start -= first * tick_length(question);
     if (question->task == PLAY_HOME) {
         frame_with_home(question, end);
@@ -195,7 +216,7 @@ static void play_answer(const struct Question *question, int first, int end, int
         }
     }
     /* Let a learner who followed the wrong instrument hear the target on its own. */
-    int backing = single && is_correction ? 0 : question->sound_count;
+    int backing = isolate ? 0 : question->sound_count;
     for (int i = 0; i < backing; i++) {
         struct Sound sound = question->sounds[i];
         if (sound.at < first || sound.at >= end || is_part_to_play(question, &sound)) continue;

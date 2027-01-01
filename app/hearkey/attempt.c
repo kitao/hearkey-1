@@ -4,6 +4,7 @@
 static enum NotePlan plan_for(const struct Lesson *lesson)
 {
     if (lesson->form) return lesson->form->note_plan;
+    if (SHORT_COURSE) return EVEN_NOTES; /* The subject owns its plan in a mixed lesson. */
     /* One saved plan covers every subject in a review. */
     enum NotePlan latest = EVEN_NOTES;
     for (int i = 0; i < subject_count(lesson); i++) {
@@ -17,8 +18,12 @@ struct Attempt attempt_start(int lesson, uint32_t seed)
 {
     const struct Lesson *course = &lessons[lesson];
     uint8_t plan = plan_for(course);
-    if (counts_calls(plan)) plan |= COMPARE_MISSES;
-    if (course->kind == SUBJECT && !course->keys.most) plan |= FRESH_RETURNS;
+    if (course->kind == SOLO) {
+        struct Format format = format_in(course, 0);
+        if (format.melody + format.bass == 1) plan |= COMPARE_MISSES;
+    } else if (counts_calls(plan)) plan |= COMPARE_MISSES;
+    if ((course->kind == SUBJECT || course->kind == SOLO) && !course->keys.most)
+        plan |= FRESH_RETURNS;
     return (struct Attempt){.lesson = lesson, .seed = seed, .note_plan = plan};
 }
 
@@ -85,7 +90,10 @@ void attempt_hear(struct Attempt *attempt, struct Key start)
 void remember_comparison(struct Attempt *attempt, const struct Question *question, int pitch)
 {
     if (!(attempt->note_plan & COMPARE_MISSES)) return;
-    struct Comparison *pair = &attempt->comparisons[slot_due(attempt)];
+    /* Replaying a solo needs the confusion at the time of each mistake.
+     * A later error on the same slot must not overwrite the earlier one. */
+    int index = lessons[attempt->lesson].kind == SOLO ? attempt->misses : slot_due(attempt);
+    struct Comparison *pair = &attempt->comparisons[index];
     *pair = (struct Comparison){0};
     struct Key key = question->key;
     int played = step_in_key(pitch, key);

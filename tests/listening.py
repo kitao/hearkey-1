@@ -41,14 +41,15 @@ PLAY = """async ([events, capture, fromMs = 0, review = false]) => {
     control(2, 0, (lesson - 1) % 10);
     control(0, 12, 1);
     control(0, 12, 0);
-    const pcm = capture ? new Int16Array(2*(Math.ceil(events.at(-1)[0]*44.1)+frames)) : null;
+    const Samples = capture === 'float' ? Float32Array : Int16Array;
+    const pcm = capture ? new Samples(2*(Math.ceil(events.at(-1)[0]*44.1)+frames)) : null;
     let pos=0, buffer, peak=0, clipped=0, energy=0, count=0;
     const levels=[], screens=[], images=[];
     const steps=events.slice(1);
     if (review) {
         const miss=steps.findIndex(step => step[1]==='wrong');
         steps.splice(miss+1,0,[steps[miss][0]+900,'correction']);
-        steps.unshift([400,'opening']);
+        steps.unshift([Math.min(400, steps[0][0]),'opening']);
     }
     for (const [time, kind, key] of steps) {
         while (pos < time*44.1) {
@@ -57,7 +58,7 @@ PLAY = """async ([events, capture, fromMs = 0, review = false]) => {
                 buffer = new Float32Array(c.memory.buffer, address, 2*frames);
             for (let i=0; i<buffer.length; i++) {
                 const sample=buffer[i];
-                if (pcm) pcm[2*pos+i]=Math.round(sample*32767);
+                if (pcm) pcm[2*pos+i]=capture === 'float' ? sample : Math.round(sample*32767);
                 peak=Math.max(peak, Math.abs(sample));
                 if (Math.abs(sample) >= 0.99999) clipped++;
                 energy+=sample*sample;
@@ -69,7 +70,8 @@ PLAY = """async ([events, capture, fromMs = 0, review = false]) => {
             pos+=frames;
         }
         if (kind === 'down' || kind === 'up') control(1, key, Number(kind==='down'));
-        if (['end','right','wrong','part','complete','failed','opening','correction'].includes(kind)) {
+        if (kind === 'button') {control(0,key,1); control(0,key,0);}
+        if (['end','right','wrong','part','complete','failed','opening','correction','playing'].includes(kind)) {
             const frame=core.frame(review);
             const labels=frame.screen.targets.map(t => t.label+t.value);
             screens.push([time,kind,labels.join(' ')]);
@@ -84,6 +86,14 @@ PLAY = """async ([events, capture, fromMs = 0, review = false]) => {
         }
     }
     let digest = '';
+    if (capture === 'float') {
+        const first = Math.round(fromMs * 44.1);
+        const raw = new Uint8Array(pcm.buffer, first * 8, (pos - first) * 8);
+        let body = '';
+        for (let i=0; i<raw.length; i+=16384)
+            body += String.fromCharCode(...raw.subarray(i,i+16384));
+        return {master, peak, clipped, screens, pcm:btoa(body)};
+    }
     if (pcm) {
         const first = Math.round(fromMs * 44.1);
         const raw = new Uint8Array(pcm.buffer, first * 4, (pos - first) * 4);

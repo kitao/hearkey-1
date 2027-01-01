@@ -8,7 +8,7 @@
 #include "storage.h"
 
 /* The flash compares and checksums whole records, including every byte of the attempt. */
-_Static_assert(offsetof(struct Attempt, note_plan) == 17 && sizeof(struct Progress) == 228,
+_Static_assert(offsetof(struct Attempt, note_plan) == 17 && sizeof(struct Progress) == (SHORT_COURSE ? 156 : 228),
                "keep the previous question and score readable");
 _Static_assert(sizeof(struct Attempt) == offsetof(struct Attempt, starts) +
                                              sizeof((struct Attempt){0}.starts),
@@ -33,6 +33,7 @@ void hearkey_seed(uint32_t seed)
 }
 #endif
 
+#ifndef HEARKEY_SHORT_COURSE
 /* The previous course stored a single three-heart attempt. Its question may
  * have different notes now. Reopen that question, keeping all earned credit. */
 static int load_previous(struct Progress *progress)
@@ -72,12 +73,16 @@ static int load_previous(struct Progress *progress)
     return STORAGE_OK;
 }
 
+#endif
+
 int progress_load(struct Progress *progress)
 {
     enum { FIRST_SEED = 0x2f6b };
     *progress = (struct Progress){0};
     int status = storage_load(progress, sizeof *progress);
+#ifndef HEARKEY_SHORT_COURSE
     if (status == STORAGE_EMPTY) status = load_previous(progress);
+#endif
     /* An incomplete read can still return a usable record. */
     int found = progress->attempt.lesson != 0;
     if (!found) {

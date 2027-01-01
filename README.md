@@ -7,8 +7,8 @@
   <a href="https://ko-fi.com/H2H27VDKD"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi" height="20" loading="lazy" decoding="async"></a>
 </div>
 
-HearKey-1 is an ear training app for the M-VAVE FM-1 synthesizer. Learn to play by ear in 465 lessons, from single notes to melodies and chords.
+HearKey-1 is an ear training app for the M-VAVE FM-1 synthesizer. Learn to play by ear in 184 lessons, from single notes to melodies and chords.
 
 **[▸ Website](https://kitao.dev/hearkey-1/)**
 
-[![The FM-1 keyboard and display during Lesson 68](curriculum/panel.png)](https://kitao.dev/hearkey-1/)
+[![The FM-1 keyboard and display during Lesson 1](curriculum/panel.png)](https://kitao.dev/hearkey-1/)

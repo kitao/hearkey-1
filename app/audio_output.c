@@ -20,6 +20,11 @@ static inline __attribute__((always_inline)) int32_t limit(int64_t value)
 FM1_AUDIO_CODE void fm1_output_mix(int32_t *output)
 {
     if (!output) return;
+#ifdef HEARKEY_SHORT_COURSE
+    /* The quietest solo patches already use MIDI volume 127. Give the
+     * Q23 instruments 3.5 dB before adding cues and applying MASTER. */
+    for (unsigned i = 0; i < FM1_BLOCK_WORDS; ++i) output[i] += output[i] / 2;
+#endif
     cue_mix(output);
     unsigned target = fm1_engine_output_level();
     if (target > 127U) target = 127U;

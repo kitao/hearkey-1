@@ -107,6 +107,9 @@ def exercise(browser):
         assert "Unsupported" in text("error") and button("backup").is_disabled()
         assert not writes() and not button("force-activate").is_visible()
         assert not text("update-next")
+        if identity == "FM-1_016":
+            assert button("connection-details").evaluate("box => box.open")
+            assert text("connection-attempts") == "None"
     connect(OPEN, family=6)
     assert button("backup").is_disabled() and not writes()
     connect(APP)

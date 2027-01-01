@@ -3,6 +3,8 @@
 
 #include <string.h>
 
+#include "lesson.h"
+
 static void append_sign(char *text, int accidental)
 {
     static const char *const signs[] = {"~", "", "#"};
@@ -14,6 +16,12 @@ static void append_note(char *text, int pitch, int letter)
     static const char letters[] = "CDEFGAB";
     strncat(text, &letters[letter], 1);
     append_sign(text, accidental(pitch, letter));
+}
+
+void append_degree(char *text, struct Key key, int step)
+{
+    append_note(text, scale_pitch(key.tonic, key_scale(key), step),
+                scale_degree(tonic_letter(key) + step));
 }
 
 void append_tonic(char *text, struct Key key)
@@ -47,7 +55,7 @@ void write_names(char text[MAX_NAMES_LENGTH], const struct Question *question, i
     for (int i = 0; i < count; i++) {
         const struct Note *note = &question->notes[i];
         if (i && note->match != TOGETHER) strcat(text, " ");
-        if (question->is_sung) append_syllable(text, note, question->key);
+        if (!SHORT_COURSE && question->is_sung) append_syllable(text, note, question->key);
         else append_note(text, note->pitch, note->letter);
     }
 }

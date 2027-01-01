@@ -2,6 +2,8 @@
  * The way from the instrument into HearKey-1. Reads the keys, buttons and knobs of the
  * panel, lights its lamps and draws the LCD.
  */
+#include <string.h>
+
 #include "fm1.h"
 #include "hearkey/cues.h"
 #include "hearkey/panel.h"
@@ -12,7 +14,6 @@
 #include "instrument.h"
 
 enum {
-    HOLD_TIME = 900,   /* PLAY starts a lesson over. */
     SHORTEST_KEY = 24  /* A tap may end before the audio takes notice of it. */
 };
 
@@ -153,7 +154,9 @@ static void strike_key(int key, uint32_t tick, uint32_t now, int separate)
 /* The tonic sounds as long as SEL is held and follows the music into another key. */
 static void sound_reference(uint32_t now)
 {
-    int is_wanted = is_set(buttons_down, SEL) && can_sound_reference(&trainer);
+    if (!can_sound_reference(&trainer) || !is_set(buttons_down, SEL)) trainer.reference_requested = 0;
+    int is_wanted = SHORT_COURSE ? trainer.reference_requested
+                                 : is_set(buttons_down, SEL) && can_sound_reference(&trainer);
     if (!is_wanted && panel_events() && sounding_reference && can_sound_reference(&trainer)
         && now - reference_at < SHORTEST_KEY) return;
     int pitch = is_wanted ? reference_pitch(&trainer.question) : 0;
@@ -181,7 +184,7 @@ static void choose_lesson(uint32_t pressed, uint32_t tick, uint32_t now)
         play_tick = tick;
     } else if (is_set(pressed, PLAY)) {
         start_lesson(&trainer, trainer.cursor, now);
-    } else if (is_play_held && tick - play_tick >= panel_ticks(HOLD_TIME)) {
+    } else if (is_play_held && tick - play_tick >= panel_ticks(PLAY_HOLD_MS)) {
         is_play_held = 0;
         start_lesson(&trainer, trainer.cursor, now);
     } else if (is_play_held && !is_set(buttons_down, PLAY)) {
@@ -192,6 +195,7 @@ static void choose_lesson(uint32_t pressed, uint32_t tick, uint32_t now)
 
 static void press_buttons(uint32_t pressed, uint32_t tick, uint32_t now)
 {
+    if (is_set(pressed, SEL) && can_sound_reference(&trainer)) trainer.reference_requested = 1;
     if (is_set(pressed, HOME)) {
         is_play_held = 0;
         browse(&trainer, now);
@@ -258,6 +262,11 @@ static uint32_t choose_lamps(void)
 {
     const struct Question *question = &trainer.question;
     uint32_t lamps = 0;
+    if (SHORT_COURSE && is_question_open(&trainer) && !is_reference_lit(&trainer) &&
+        !strcmp(degree_choices(&lessons[trainer.progress.attempt.lesson]), "135")) {
+        int home = reference_pitch(question);
+        lamps = lamp(home) | lamp(home + MAJOR_THIRD) | lamp(home + PERFECT_FIFTH);
+    }
     if (is_reference_lit(&trainer)) lamps |= lamp(reference_pitch(question));
     for (int i = 0; is_answer_performed() && i < question->note_count; i++)
         if (note_sounds(i)) lamps |= lamp(key_to_show(question, i, trainer.octave));

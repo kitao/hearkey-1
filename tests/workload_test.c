@@ -8,9 +8,13 @@
 #include "board.h"
 #include "check.h"
 #include "hearkey/trainer.h"
+#ifdef HEARKEY_SHORT_COURSE
+#include "hearkey/short_workload.inc"
+#else
 #include "hearkey/workload.inc"
+#endif
 
-enum { DRAWS = 5, INTRODUCTION = 67, STEP = 10, ALLOWANCE = 800, MS_IN_SECOND = 1000 };
+enum { DRAWS = 5, INTRODUCTION = SHORT_COURSE ? 30 : 67, STEP = 10, ALLOWANCE = 800, MS_IN_SECOND = 1000 };
 /* Preserve the measured unit when changes to the introduction move its median. */
 enum { ORIGINAL_MEDIAN = 73 };
 
@@ -62,7 +66,7 @@ int main(int argc, char **argv)
         if (argc > 1 && !strcmp(argv[1], "--details")) printf("%d %d %d\n", n, music, keys);
     }
     int unit = median(foundation, INTRODUCTION), count = 0;
-    const char *file = "app/hearkey/workload.inc";
+    const char *file = SHORT_COURSE ? "app/hearkey/short_workload.inc" : "app/hearkey/workload.inc";
     int write = argc > 1 && !strcmp(argv[1], "--write");
     if (write) {
         FILE *table = fopen(file, "w");

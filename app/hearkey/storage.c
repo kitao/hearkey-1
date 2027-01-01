@@ -31,6 +31,15 @@ static int newest_sector, next_sector;
 static int free_slot[SECTORS]; /* Equals SLOTS when the sector is full. */
 static int is_ours[SECTORS];
 
+/* Only the instrument shares flash with the 465-lesson course. Each new
+ * sector must also carry a copy that the previous firmware can read. */
+#if defined(HEARKEY_SHORT_COURSE) && !defined(FM1_OPEN_WEB)
+#define KEEP_PREVIOUS_COURSE
+enum { PREVIOUS_BYTES = 228 };
+static struct Slot previous;
+static unsigned previous_sectors;
+#endif
+
 static uint32_t slot_address(int sector, int slot)
 {
     return (uint32_t)(FIRST_SECTOR + sector) * FM1_FLASH_SECTOR_BYTES + slot * STORAGE_SLOT_BYTES;
@@ -85,6 +94,17 @@ static int scan_sector(int sector, void *record, size_t size, int *found)
             recognized = 0;
             continue;
         }
+#ifdef KEEP_PREVIOUS_COURSE
+        if (size != PREVIOUS_BYTES && slot.size == PREVIOUS_BYTES && slot.checksum == checksum(&slot)) {
+            if (!previous_sectors || (int32_t)(slot.generation - previous.generation) > 0) {
+                previous = slot;
+                previous_sectors = 0;
+            }
+            if (slot.generation == previous.generation && slot.checksum == previous.checksum)
+                previous_sectors |= 1U << sector;
+            continue;
+        }
+#endif
         int is_intact = slot.size == size && slot.checksum == checksum(&slot);
         if (!is_intact || (*found && (int32_t)(slot.generation - generation) <= 0)) continue;
         memcpy(record, slot.payload, size);
@@ -102,6 +122,9 @@ int storage_load(void *record, size_t size)
     if (size > STORAGE_RECORD_BYTES) return STORAGE_INCOMPLETE;
     generation = 0;
     newest_sector = 0;
+#ifdef KEEP_PREVIOUS_COURSE
+    previous_sectors = 0;
+#endif
     int complete = 1;
     for (int sector = 0; sector < SECTORS; sector++)
         if (!scan_sector(sector, record, size, &found)) complete = 0;
@@ -110,6 +133,9 @@ int storage_load(void *record, size_t size)
         memset(is_ours, 0, sizeof is_ours);
         return STORAGE_INCOMPLETE;
     }
+#ifdef KEEP_PREVIOUS_COURSE
+    if (!found && previous_sectors) newest_sector = previous_sectors == 2U;
+#endif
     if (!is_ours[newest_sector]) newest_sector = !newest_sector;
     next_sector = newest_sector;
     return found ? STORAGE_OK : STORAGE_EMPTY;
@@ -123,7 +149,13 @@ static int make_room(void)
     if (free_slot[next_sector] < SLOTS) return 0;
     next_sector = is_ours[!newest_sector] ? !newest_sector : newest_sector;
     if (free_slot[next_sector] < SLOTS) return 0;
+#ifdef KEEP_PREVIOUS_COURSE
+    if (previous_sectors == (1U << next_sector)) return -1;
+#endif
     if (fm1_flash_erase(slot_address(next_sector, 0))) return -1;
+#ifdef KEEP_PREVIOUS_COURSE
+    previous_sectors &= ~(1U << next_sector);
+#endif
     free_slot[next_sector] = 0;
     return 0;
 }
@@ -132,6 +164,14 @@ int storage_save(const void *record, size_t size)
 {
     static struct Slot slot;
     if (size > STORAGE_RECORD_BYTES || !is_ours[next_sector] || make_room()) return -1;
+#ifdef KEEP_PREVIOUS_COURSE
+    while (previous_sectors && !(previous_sectors & (1U << next_sector))) {
+        uint32_t copy = slot_address(next_sector, free_slot[next_sector]++);
+        if (fm1_flash_write(copy, &previous, sizeof previous)) return -1;
+        previous_sectors |= 1U << next_sector;
+        if (make_room()) return -1;
+    }
+#endif
     slot = (struct Slot){.magic = MAGIC, .size = size, .generation = ++generation};
     memcpy(slot.payload, record, size);
     slot.checksum = checksum(&slot);

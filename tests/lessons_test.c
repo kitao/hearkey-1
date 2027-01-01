@@ -410,8 +410,13 @@ int main(void)
         perror("curriculum/course.md");
         return 1;
     }
-    while (fgets(text, sizeof text, file))
-        if (!strcmp(text, "## The lessons\n")) break;
+    do {
+        if (!fgets(text, sizeof text, file)) {
+            fprintf(stderr, "Cannot read the lesson heading in curriculum/course.md\n");
+            fclose(file);
+            return 1;
+        }
+    } while (strcmp(text, "## The lessons\n"));
     while (fgets(text, sizeof text, file)) {
         if (starts_with(text, "### ")) {
             if (stage) check_stage(stage, first, count);
@@ -431,7 +436,11 @@ int main(void)
         if (lessons[count].kind == SONG) check_song(&lessons[count], row.stage);
         if (lessons[count].kind == SUBJECT) check_subject(&lessons[count]);
     }
-    fclose(file);
+    int incomplete = ferror(file);
+    if (fclose(file) || incomplete) {
+        fprintf(stderr, "Cannot read the complete curriculum/course.md\n");
+        return 1;
+    }
     check_stage(stage, first, count);
     CHECK(count == LESSONS && stage == STAGES, "the table has %d lessons in %d stages", count,
           stage);

@@ -19,23 +19,23 @@ SAVES = ROOT / "build/tests/returns"
 ROUTES = ("perfect", "mixed", "failed", "retried", "paused", "late")
 
 
-def checkpoints():
-    source = (ROOT / "app/hearkey/workload.inc").read_text()
+def checkpoints(workload="workload.inc", lessons=465):
+    source = (ROOT / "app/hearkey" / workload).read_text()
     threshold = 2 * int(re.search(r"FOUNDATION_SECONDS = (\d+)", source)[1])
     durations = [int(n) for n in re.findall(r"\d+", source.split("= {", 1)[1])]
-    assert len(durations) == 466 and durations[0] == 0
+    assert len(durations) == lessons + 1 and durations[0] == 0
     return {i for i, seconds in enumerate(durations) if seconds >= threshold}
 
 
-def course(records=SAVES):
-    protected = checkpoints()
+def course(records=SAVES, *, workload="workload.inc", lessons=465, routes=ROUTES):
+    protected = checkpoints(workload, lessons)
     # Never fill a missing part of a new board run with an old saved state.
     packed = records / "sectors.zip"
     if packed.exists() and any(records.glob("*.bin")):
         raise ValueError(f"Mixed archived and fresh sectors in {records}")
     with ZipFile(packed) if packed.exists() else nullcontext() as archive:
-        for lesson in range(1, 466):
-            for route in ROUTES:
+        for lesson in range(1, lessons + 1):
+            for route in routes:
                 name = f"{lesson}-{route}.bin"
                 data = archive.read(name) if archive else (records / name).read_bytes()
                 assert len(data) == 8192, (lesson, route)
@@ -43,7 +43,7 @@ def course(records=SAVES):
 
 
 # Read the LCD targets from the SDK. The label and value together hold up to 18 cells.
-BOOT = r"""async ([rows, keys]) => {
+BOOT = r"""async ([rows, keys, lessons = 465]) => {
     const bytes = await FM1Web.assetBytes(FM1_SIMULATOR, 2097152, 'bad firmware');
     const core = new FM1SimulatorCore(bytes);
     const c = core.c;
@@ -78,15 +78,20 @@ BOOT = r"""async ([rows, keys]) => {
         const retry = route === 'late' && long;
         const paused = route === 'paused';
         // A new completion advances to the next lesson even after a jump in the list.
-        const bookmark = lesson % 465 + 1;
+        const bookmark = lesson % lessons + 1;
         expect(screen.includes('Last ' + lesson), 'last lesson');
         expect(chosen() === (completed ? bookmark : lesson), 'cursor');
         if (completed) {
             turn(lesson - bookmark);
             screen = display();
             expect(chosen() === lesson, 'find the completed lesson');
-            expect(['SELECT', '\x0e1', 'KNOB 1', '\x0e10 lessons', 'HOME', 'Back']
-                   .every(word => screen.includes(word)), 'dial steps and HOME');
+            const steps = lessons === 184 ? ['SELECT \x0e1 lesson', 'KNOB 1 \x0e10 lessons']
+                                          : ['SELECT \x0e1', 'KNOB 1 \x0e10 lessons'];
+            expect([...steps, 'HOME Back'].every(words => screen.join(' ').includes(words)),
+                   'dial steps and HOME');
+            if (lessons === 184)
+                expect(screen.includes('Back to ' + bookmark) && screen.includes('Start ' + lesson),
+                       'wrong destination after completion');
             expect(cleanList(), 'score beside a title');
             press(8); // HOME goes back to the bookmark.
             screen = display();
@@ -107,8 +112,21 @@ BOOT = r"""async ([rows, keys]) => {
             screen = display();
         }
         const action = paused ? 'Resume' : retry ? 'Retry last 6' : 'Start';
-        expect(screen.includes(action) && screen.includes('PLAY'), action);
+        const gesture = paused && lessons === 184 ? 'Tap: ' : '';
+        expect(screen.join(' ').includes('PLAY ' + gesture + action), action);
         expect(cleanList() && screen.includes('Paused') === paused, 'paused heading or list');
+        if (lessons === 184 && (paused || retry)) {
+            for (const step of [-1, 1]) {
+                turn(step);
+                screen = display();
+                const destination = (lesson + step - 1 + lessons) % lessons + 1;
+                expect(chosen() === destination && screen.includes('Start ' + destination) &&
+                       screen.includes('Back to ' + lesson), 'ambiguous lesson switch');
+                press(8);
+                screen = display();
+                expect(chosen() === lesson && screen.includes(action), 'HOME lost the current lesson');
+            }
+        }
         press(12);
         screen = display();
         expect(screen.includes(String(completed ? bookmark : lesson)), 'wrong lesson after PLAY');
@@ -141,8 +159,13 @@ BOOT = r"""async ([rows, keys]) => {
                 boot();
                 press(12);
                 screen = display();
-                expect(screen.includes('Answer anytime') || screen.includes('Your turn'), 'no prompt');
-                expect(!screen.includes('Skip'), 'misleading replay');
+                expect(lessons === 184 ? screen.includes('\x06') && screen.includes('Reference')
+                    : screen.includes('Answer anytime') || screen.includes('Your turn'), 'no open answer');
+                if (lessons === 184 && screen.includes('Skip')) {
+                    expect(screen.includes('SEL') && screen.includes('PLAY') &&
+                           !screen.includes('No replays') && !screen.includes('Replay'),
+                           'ambiguous resume controls');
+                } else expect(!screen.includes('Skip'), 'misleading replay');
                 control(1, key, 1);
                 control(1, key, 0);
                 screen = display();
@@ -153,18 +176,20 @@ BOOT = r"""async ([rows, keys]) => {
                 if (dial) turn(1);
                 else press(8);
                 screen = display();
-                expect(chosen() === (lesson + dial - 1) % 465 + 1, 'lost cursor');
+                expect(chosen() === (lesson + dial - 1) % lessons + 1, 'lost cursor');
+                const order = lessons === 184 ? "Bass first" : "Not the lowest";
                 if (right) {
                     accepted.push(key);
-                    expect(!screen.includes('Wrong note') && !screen.includes('Not the lowest'),
+                    expect(!screen.includes('Wrong note') && !screen.includes(order),
                            'accepted key became a miss');
                 } else {
-                    const reason = wrong ? 'Wrong note' : 'Not the lowest';
+                    const reason = wrong ? 'Wrong note' : order;
                     expect(screen.includes(reason) && count('\x01') === 1 && count('\x02') === 2,
                            'missing feedback for ' + key);
                     if (!wrong) upper++;
                     if (dial) {
-                        expect(screen.includes('Lose place in ' + lesson), 'no warning');
+                        expect(screen.includes((lessons === 184 ? 'Back to ' : 'Lose place in ') + lesson),
+                               'missing return lesson after a mistake');
                         press(8);
                     }
                     press(12);
@@ -198,19 +223,19 @@ BOOT = r"""async ([rows, keys]) => {
 }"""
 
 
-def run(browser, rows, keys, *, prefix="", verified=None):
+def run(browser, rows, keys, *, prefix="", verified=None, path=PAGE, lessons=465):
     context = browser.new_context(**WIDE)
     context.add_init_script(METER)
     errors = []
     context.on("weberror", lambda e: errors.append(str(e.error)))
-    page = open_page(context)
+    page = open_page(context, path)
     Learner(page).sees_chosen(1)
     restored = strikes = upper = reused = 0
     batch = 12 * len(ROUTES)
     for i in range(0, len(rows), batch):
         # BOOT starts from a fresh SDK core. The cache lives only for
         # this execution of this page on one browser.
-        data = [rows[i:i + batch], keys]
+        data = [rows[i:i + batch], keys, lessons]
         digest = sha256(json.dumps(data).encode()).digest() if verified is not None else None
         if verified is not None and digest in verified:
             restarts, played, pending = verified[digest]
@@ -229,7 +254,7 @@ def run(browser, rows, keys, *, prefix="", verified=None):
         print(f"{prefix}{len(rows) - reused} records executed, {reused} identical in this browser")
     print(f"{prefix}{len(rows)} records, {restored} second halves restored and rebooted")
     if keys:
-        assert strikes == 465 * 27 and upper > 0
+        assert strikes == lessons * 27 and upper > 0
         print(f"{prefix}{strikes} first keys on return, including {upper} interrupted upper tones")
 
 

@@ -165,6 +165,7 @@ def compile_objects(sources):
             "-pi32v2-large-program",
             "-fms-extensions",
             "-D__GCC_PI32V2__",
+            "-DHEARKEY_SHORT_COURSE",
             "-Wno-implicit-function-declaration",
             "-Oz",
             "-fno-jump-tables",

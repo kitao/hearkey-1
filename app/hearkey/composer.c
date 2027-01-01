@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
 #include "composer.h"
 
+#include <string.h>
+
 #include "arranger.h"
 #include "dice.h"
 #include "pages.h"
@@ -12,6 +14,8 @@ enum { SIGNATURES = OCTAVE, MOST_ACCIDENTALS = 6, FREE_DRAW = 4 };
 struct Place {
     const struct Lesson *lesson;
     uint32_t seed;
+    const struct Attempt *attempt;
+    const struct Deck *deck;
     uint8_t number; /* Of the question. */
     uint8_t note_plan;
     uint8_t redraw;
@@ -71,11 +75,19 @@ static int turn_of_key(const struct Place *place, int count)
 }
 
 /* Major and minor come equally often. What was missed returns in the next key. */
+static struct KeyRange keys_for(const struct Place *place)
+{
+    const struct Lesson *lesson = place->lesson;
+    if (lesson->kind == STUDY && subject_count(lesson) == 2 && place->turn.slot % 2)
+        return lesson->return_keys;
+    return lesson->keys;
+}
+
 static struct Key deal_key(const struct Place *place, int modes)
 {
     int8_t fifths[SIGNATURES];
     uint8_t order[SIGNATURES], modes_first[SIGNATURES];
-    int count = list_keys(place->lesson->keys, fifths);
+    int count = list_keys(keys_for(place), fifths);
     dice_start(place->seed, KEYS_PAGE);
     shuffle(order, count);
     shuffle(modes_first, count);
@@ -89,7 +101,7 @@ static struct Key deal_key(const struct Place *place, int modes)
 static struct Key draw_key(const struct Place *place, int modes)
 {
     int8_t fifths[SIGNATURES];
-    int count = list_keys(place->lesson->keys, fifths);
+    int count = list_keys(keys_for(place), fifths);
     dice_start(place->seed, KEY_PAGES + page_of_sound(place));
     int is_minor = modes == ALL_KEYS ? roll(2) : modes == MINOR_KEYS;
     return key_with(fifths[roll(count)], is_minor);
@@ -292,9 +304,20 @@ static void deal_chromatic(struct Plan *plan, const struct Place *place, enum No
 {
     enum { HALF = QUESTIONS / 2 };
     uint8_t order[HALF];
-    int position = place->turn.place;
+    int slot = place->turn.slot;
+    int study = place->lesson->kind == STUDY;
+    int position = study ? slot / subject_count(place->lesson) : place->turn.place;
     dice_start(place->seed, HALF_PAGES + position / HALF);
     shuffle(order, HALF);
+    if (study && format_in(place->lesson, slot).melody == 2) {
+        /* A truncated trio can lose the alteration. Choose the pair
+         * and its inflected position, leaving the other note free. */
+        int pick = order[position % HALF];
+        dice_start(place->seed, DRAW_PAGES + slot);
+        if (pick < ALTERATIONS && roll(QUESTIONS * NOTES_PER_LINE))
+            plan->line.pitches[roll(2)] = 1 + alterations[pick];
+        return;
+    }
     int line = position / HALF * HALF + order[position % HALF];
     int copies = notes == SHORT_CHROMATIC_LINES && position >= HALF ? 1 : 2;
     int lines = SHORT_LINES * copies;
@@ -343,9 +366,10 @@ static void deal_neighbors(struct Plan *plan, const struct Place *place, struct 
     uint8_t order[QUESTIONS];
     int slot = place->turn.slot;
     dice_start(place->seed, CHROMATIC_PAGES);
-    shuffle(order, QUESTIONS);
-    int pick = order[slot];
-    int group = pick / (QUESTIONS / 3);
+    int stride = subject_count(place->lesson);
+    shuffle(order, QUESTIONS / stride);
+    int pick = order[slot / stride];
+    int group = pick / (QUESTIONS / stride / 3);
     if (has_inflected_lines(subject->note_plan)) {
         /* Mix a few fresh comparisons into the open turns. Neither
          * sixth has a fixed total that a learner could count down. */
@@ -400,6 +424,203 @@ static struct Subject subject_at(const struct Place *place)
     return subject;
 }
 
+/* Reconstruct the practice history from the same draw and wrong turns. */
+static int solo_note(const struct Place *place, const char *focus)
+{
+    const char *notes = degree_choices(place->lesson);
+    const struct Attempt *attempt = place->attempt;
+    const struct Deck *deck = place->deck;
+    enum { NEW_NOTE = 8, EARLIER_NOTE = 6 };
+    int n = strlen(notes), met[STEPS_PER_OCTAVE] = {0};
+    int missed = 0, selected = 0;
+    for (int q = 0; q <= place->number; q++) {
+        struct Comparison pair = {0};
+        /* Compare the confused notes on the return, leaving the other slots alone. */
+        if (attempt->note_plan & COMPARE_MISSES) {
+            for (int j = 0; j < missed; j++)
+                if (deck->slots[missed_question(attempt, j)] == deck->slots[q])
+                    pair = attempt->comparisons[j];
+        }
+        int compare = pair.heard != pair.played && strchr(notes, '1' + pair.played) &&
+                      strchr(notes, '1' + pair.heard);
+        int remaining = 0;
+        for (int i = 0; i < n; i++)
+            if (met[i] < 0 || (!met[i] && strchr(focus, notes[i]))) remaining++;
+        int passed = q - missed;
+        int protect = remaining && QUESTIONS - passed <= remaining + (missed ? 0 : HEARTS - 1);
+        int total = 0, weights[STEPS_PER_OCTAVE];
+        uint32_t seed = attempt->seed;
+        if (q >= CHECKPOINT + attempt->first_misses) seed ^= attempt->variation;
+        dice_start(seed, COMPARISON_PAGES + q);
+        for (int i = 0; i < n; i++) {
+            int added = strchr(focus, notes[i]) != NULL;
+            int required = met[i] < 0 || (added && !met[i]);
+            int confused = notes[i] == '1' + pair.heard || notes[i] == '1' + pair.played;
+            if (protect) weights[i] = required;
+            else if (compare) weights[i] = confused ? NEW_NOTE : required * 2;
+            else if (required) weights[i] = NEW_NOTE * (2 + passed);
+            else if (added) weights[i] = NEW_NOTE;
+            else weights[i] = met[i] ? 1 : EARLIER_NOTE * (remaining ? 1 : 1 + passed / 3);
+            total += weights[i];
+        }
+        int ticket = roll(total);
+        for (selected = 0; selected < n - 1; selected++) {
+            ticket -= weights[selected];
+            if (ticket < 0) break;
+        }
+        if (missed < attempt->misses && missed_question(attempt, missed) == q) {
+            if (!met[selected]) met[selected] = -1;
+            missed++;
+        } else met[selected] = 1;
+    }
+    return selected ? selected : n;
+}
+
+/* The contrasting sounds have to occur in the answer, including when a
+ * subject comes back beside a new one. The other slots are free draws. */
+enum Feature {
+    ANY_SOUND, UNISON, OUTSIDE, LOWERED, RAISED_SIXTH, RAISED_SEVENTH, FLAT_FIFTH, ADDED_SIXTH,
+    ADDED_NINTH, ALTERED_NINTH, ALTERED_FIFTH, INVERTED, SLASH_BASS, SUSPENSION, SUBSTITUTION, KEY_CHANGE
+};
+
+static int practice(const struct Place *place)
+{
+    const struct Lesson *lesson = place->lesson;
+    if (place->example != NONE) return ANY_SOUND;
+    if (lesson->kind != STUDY && lesson->kind != SOLO) return ANY_SOUND;
+    int count = subject_count(lesson);
+    int slot = place->turn.slot / count;
+    if (slot >= 2) return ANY_SOUND;
+    int subject = lesson->subjects[place->turn.slot % count];
+#ifdef HEARKEY_SHORT_COURSE
+    /* A negative entry protects a contrasting example without the color. */
+#define BOTH(color) {color, -(color)}
+    static const int8_t features[SUBJECTS][2] = {
+        [TRIAD_PAIRS] = BOTH(UNISON), [LOW_TRIAD_PAIRS] = BOTH(UNISON),
+        [FIVE_NOTE_PAIRS] = BOTH(UNISON), [LOW_FIVE_NOTE_PAIRS] = BOTH(UNISON),
+        [MINOR_MELODY] = {RAISED_SIXTH, RAISED_SEVENTH},
+        [MINOR_PHRASES] = {RAISED_SIXTH, RAISED_SEVENTH},
+        [FIRST_CHROMATIC_PAIR] = BOTH(OUTSIDE),
+        [FIRST_CHROMATIC_TRIO] = BOTH(OUTSIDE),
+        [LOWERED_DEGREES] = BOTH(LOWERED),
+        [MINOR_LEADING_TONE] = BOTH(RAISED_SEVENTH),
+        [MINOR_SCALE_FORMS] = BOTH(RAISED_SIXTH),
+        [DIMINISHED_TRIADS] = BOTH(FLAT_FIFTH),
+        [INVERSIONS] = BOTH(INVERTED),
+        [BASS_INVERSIONS] = {INVERTED},
+        [SEVENTH_INVERSIONS] = {INVERTED},
+        [CHROMATIC_PAIRS] = BOTH(OUTSIDE),
+        [CHROMATIC_BASS] = BOTH(OUTSIDE),
+        [CHROMATIC_MELODY] = BOTH(OUTSIDE),
+        [MELODY_OVER_DOMINANTS] = BOTH(OUTSIDE),
+        [CHROMATIC_LEAPS] = BOTH(OUTSIDE),
+        [BLUE_NOTES] = BOTH(OUTSIDE),
+        [BORROWED_NOTES] = BOTH(OUTSIDE),
+        [MODAL_MIXTURE] = BOTH(OUTSIDE),
+        [SIXTH_CHORDS] = BOTH(ADDED_SIXTH),
+        [SEVENTH_QUALITIES] = BOTH(FLAT_FIFTH),
+        [SUSPENDED_SEVENTHS] = BOTH(SUSPENSION),
+        [SLASH_CHORDS] = BOTH(SLASH_BASS),
+        [NINTHS] = BOTH(ADDED_NINTH),
+        [ALTERED_NINTHS] = BOTH(ALTERED_NINTH),
+        [ALTERED_DOMINANTS] = BOTH(ALTERED_FIFTH),
+        [TRITONE_SUBSTITUTION] = BOTH(SUBSTITUTION),
+        [ALTERED_SCALE] = {OUTSIDE},
+        [CHROMATIC_LINES] = {OUTSIDE},
+        [RELATIVE_CADENCES] = BOTH(KEY_CHANGE),
+        [CHANGING_KEY] = BOTH(KEY_CHANGE),
+        [RELATED_KEYS] = BOTH(KEY_CHANGE),
+        [DIRECT_MODULATION] = BOTH(KEY_CHANGE),
+        [CHORUS_KEY_CHANGE] = BOTH(KEY_CHANGE),
+        [DISTANT_KEYS] = {KEY_CHANGE},
+        [MELODY_IN_NEW_KEYS] = BOTH(KEY_CHANGE),
+        [BASS_IN_NEW_KEYS] = BOTH(KEY_CHANGE),
+        [KEYS_A_THIRD_APART] = BOTH(KEY_CHANGE),
+        [RELATIVE_KEYS] = BOTH(KEY_CHANGE),
+        [CHORUS_MELODY] = BOTH(KEY_CHANGE),
+        [CHORUS_CHORDS] = BOTH(KEY_CHANGE),
+        [PIVOT_CHORDS] = {KEY_CHANGE},
+        [DOMINANT_PREPARATION] = BOTH(KEY_CHANGE),
+        [CHANGING_BASS] = {KEY_CHANGE},
+        [II_V_MELODIES] = BOTH(KEY_CHANGE),
+        [CONSECUTIVE_II_V] = BOTH(KEY_CHANGE),
+        [MODULATING_MELODY] = {KEY_CHANGE},
+        [MODULATING_CHORDS] = {KEY_CHANGE},
+        [MODULATION] = {KEY_CHANGE},
+    };
+#undef BOTH
+    return features[subject][slot];
+#else
+    (void)subject;
+    return ANY_SOUND;
+#endif
+}
+
+static int includes_feature(const struct Phrase *phrase, struct Key key, enum Feature feature)
+{
+    const struct Harmony *h = &phrase->harmony;
+    if (feature == ANY_SOUND) return 1;
+    if (feature == UNISON) return phrase->line.pitches[0] == phrase->line.pitches[1];
+    if (feature == KEY_CHANGE)
+        return key.tonic != h->last_key.tonic || key.is_minor != h->last_key.is_minor;
+    uint16_t pitches = 0;
+    for (int i = 0; i < phrase->line.count; i++)
+        pitches |= 1 << pitch_class(phrase->line.pitches[i]);
+    int previous = NONE;
+    for (int i = 0; i < h->count; i++) {
+        const struct Cell *cell = &h->cells[i];
+        if (!cell->is_asked) continue;
+        const struct Chord *chord = &cell->chord;
+        int root = chord->root;
+        uint16_t tones = tones_of(chord);
+        if (phrase->format.chords) pitches |= tones;
+        if (phrase->format.bass) pitches |= 1 << chord->bass;
+        if (cell->link != NONE && (phrase->format.bass || phrase->format.has_links))
+            pitches |= 1 << cell->link;
+        if (feature == SLASH_BASS) return chord->bass != root;
+        if (feature == INVERTED && chord->bass != root) return 1;
+        if (feature == FLAT_FIFTH && has_tone(tones, root + 6)) return 1;
+        if (feature == ADDED_SIXTH && has_tone(tones, root + 9)) return 1;
+        if (feature == ADDED_NINTH && has_tone(tones, root + 2)) return 1;
+        if (feature == SUSPENSION && has_tone(tones, root + 5)) return 1;
+        if (feature == ALTERED_NINTH)
+            return has_tone(tones, root + 1) || has_tone(tones, root + 3);
+        if (feature == ALTERED_FIFTH)
+            return has_tone(tones, root + 6) || has_tone(tones, root + 8);
+        if (feature == SUBSTITUTION && previous != NONE)
+            return pitch_class(previous - chord->bass) == 1;
+        previous = chord->bass;
+    }
+    if (feature == OUTSIDE) return (pitches & ~scale_of(key)) != 0;
+    if (feature == LOWERED) return has_tone(pitches, 1) || has_tone(pitches, 8);
+    if (feature == RAISED_SIXTH) return has_tone(pitches, 9);
+    if (feature == RAISED_SEVENTH) return has_tone(pitches, 11);
+    return 0;
+}
+
+/* Reserve the last half of the draw budget for a sequence checked for
+ * every subject, mode, contrast and starting note in short_fallback.c. */
+enum { VARIED_DRAWS = 64, CHECKED_DRAWS = 64 };
+
+static int redraw_contrast(struct Phrase *phrase, const struct Place *place, struct Key key,
+                           int first_note, int required, int from)
+{
+    enum Feature feature = required < 0 ? -required : required;
+    struct Subject due = subject_at(place);
+    if (required == OUTSIDE && has_inflected_lines(due.note_plan) && due.focus.line)
+        due.line = due.focus.line;
+    for (int i = from; i < VARIED_DRAWS + CHECKED_DRAWS; i++) {
+        if (i == VARIED_DRAWS) dice_start(0, 0);
+        struct Plan plan = {.start = key, .home = key,
+                            .first_note = feature == UNISON ? first_note : 0};
+        plan.line_way = roll(line_ways(&due));
+        plan.harmony_way = roll(harmony_ways(&due, key.is_minor));
+        if (draw_phrase(phrase, &due, &plan) &&
+            includes_feature(phrase, key, feature) == (required >= 0)) return i + 1;
+    }
+    return 0;
+}
+
 static struct Key compose_subject(struct Phrase *phrase, struct Place *place, enum NotePlan notes)
 {
     struct Subject due = subject_at(place), *subject = &due;
@@ -416,7 +637,16 @@ static struct Key compose_subject(struct Phrase *phrase, struct Place *place, en
     struct Plan plan = {.start = key_on(0, start.is_minor), .home = key_on(0, start.is_minor)};
     deal_ways(&plan, place, subject);
     if (place->example != NONE) present(subject, &plan, example);
-    if (counts_calls(notes) && !plan.is_example) deal_scale(&plan, place, subject);
+    if (place->lesson->kind == SOLO && subject->focus.line) {
+        plan.first_note = solo_note(place, subject->focus.line);
+    } else if (place->lesson->kind == STUDY && !place->turn.misses) {
+        if (notes == MINOR_SEVENTHS || notes == OUTSIDE_PAIRS || has_inflected_lines(notes))
+            deal_neighbors(&plan, place, subject);
+        else if (subject->traits & DEALT) deal_pair(&plan, place);
+        else if (notes == SHUFFLED_CONTRASTS)
+            deal_first_note(&plan, place, subject, notes);
+        else if (notes == SHORT_CHROMATIC_LINES) deal_chromatic(&plan, place, notes);
+    } else if (counts_calls(notes) && !plan.is_example) deal_scale(&plan, place, subject);
     else if (place->lesson->kind == SUBJECT && !place->redraw) {
         if (subject->single || notes == CHANGING_CHORDS) {
             if (!plan.is_example) deal_chromatic(&plan, place, notes);
@@ -438,6 +668,16 @@ static struct Key compose_subject(struct Phrase *phrase, struct Place *place, en
     }
     dice_start(place->seed, page_of_notes(place));
     draw_phrase(phrase, subject, &plan);
+    int required = practice(place);
+    enum Feature feature = required < 0 ? -required : required;
+    if (includes_feature(phrase, plan.start, feature) != (required >= 0)) {
+        int draws = redraw_contrast(phrase, place, plan.start, plan.first_note, required, 0);
+#if defined(FM1_HOST_TEST) && !defined(__EMSCRIPTEN__)
+        if (!draws) __builtin_trap();
+#else
+        (void)draws;
+#endif
+    }
     return start;
 }
 
@@ -483,21 +723,34 @@ static struct Place place_in(const struct Attempt *attempt, const struct Deck *d
 {
     const struct Lesson *lesson = &lessons[attempt->lesson];
     struct Turn turn = turn_at(deck, question);
-    struct Place place = {.lesson = lesson, .seed = attempt->seed, .number = question,
+    struct Place place = {.lesson = lesson, .attempt = attempt, .deck = deck,
+                          .seed = attempt->seed, .number = question,
                           .lower_chance = EITHER_WINDOW,
                           .note_plan = saved_plan(attempt), .second_call = round,
                           .redraw = turn.recent || (turn.misses && (attempt->note_plan & FRESH_RETURNS)),
                           .phrase = phrase_of_round(lesson, turn.slot, round), .turn = turn};
+    if (SHORT_COURSE && !lesson->form)
+        place.note_plan = subject_in(lesson, turn.slot)->note_plan;
+    if (lesson->kind == DUET) {
+        /* Both halves reconstruct the original phrase, also after a miss. */
+        int first = first_question_of(deck, turn.slot - turn.slot % 2);
+        if (first >= CHECKPOINT + attempt->first_misses) place.seed ^= attempt->variation;
+        place.number = turn.slot / 2;
+        place.turn.place = place.number;
+        place.turn.misses = 0;
+        place.phrase = 0;
+        return place;
+    }
     int original = keeps_notes(&place) ? turn.first : question;
     if (original >= CHECKPOINT + attempt->first_misses) place.seed ^= attempt->variation;
     if (counts_calls(place.note_plan)) {
         place.call = call_number(attempt);
         place.lesson_seed = place.seed;
-        if ((attempt->note_plan & COMPARE_MISSES) && attempt->misses) {
-            int last = missed_question(attempt, attempt->misses - 1);
-            int slot = turn.misses ? turn.slot : deck->slots[last];
-            place.comparison = attempt->comparisons[slot];
-        }
+    }
+    if (lesson->kind != SOLO && (attempt->note_plan & COMPARE_MISSES) && attempt->misses) {
+        int last = missed_question(attempt, attempt->misses - 1);
+        int slot = turn.misses ? turn.slot : deck->slots[last];
+        place.comparison = attempt->comparisons[slot];
     }
     if (round && separate_calls(attempt)) place.seed = next_seed(place.seed);
     return place;
@@ -535,6 +788,26 @@ static struct Key compose_song(struct Phrase *phrase, const struct Attempt *atte
     return start;
 }
 
+/* Reconstruct the key path in score order. An intervening correction must
+ * never change the music of a pair, including after a checkpoint. */
+static struct Key compose_duet(struct Phrase *phrase, const struct Attempt *attempt,
+                               const struct Deck *deck, const struct Place *place)
+{
+    const struct Lesson *lesson = place->lesson;
+    struct Place first = {.lesson = lesson, .seed = attempt->seed};
+    struct Key start = deal_key(&first, subject_in(lesson, 0)->modes);
+    for (int pair = 0; ; pair++) {
+        struct Place part = place_in(attempt, deck, first_question_of(deck, 2 * pair), 0);
+        int modes = subject_in(lesson, part.turn.slot)->modes;
+        if (!(modes & (start.is_minor ? MINOR_KEYS : MAJOR_KEYS))) start = relative_key(start);
+        struct Plan plan = plan_song_phrase(&part, start, start);
+        compose_verse(phrase, &part, &plan);
+        if (pair == place->number) return start;
+        struct Key end = phrase->harmony.last_key;
+        start = key_on(end.tonic + pitch_class(start.tonic), end.is_minor);
+    }
+}
+
 /* A question. */
 
 static void write_question(struct Question *question, const struct Attempt *attempt,
@@ -547,13 +820,20 @@ static void write_question(struct Question *question, const struct Attempt *atte
     const struct Lesson *lesson = place.lesson;
     if (example != NONE && lesson->kind == SONG) place.turn.slot = lesson->new_subject - 1;
     int slot = place.turn.slot;
-    struct Key start = lesson->kind == SONG ? compose_song(&phrase, attempt, &deck, &place)
-                                            : compose_subject(&phrase, &place, place.note_plan);
+    struct Key start;
+    if (lesson->kind == SONG) {
+        start = compose_song(&phrase, attempt, &deck, &place);
+    } else if (lesson->kind == DUET) {
+        start = compose_duet(&phrase, attempt, &deck, &place);
+    } else {
+        start = compose_subject(&phrase, &place, place.note_plan);
+    }
     struct Arrangement arrangement = {
         .phrase = &phrase,
         .shift = pitch_class(start.tonic),
         .traits = lesson->form ? 0 : subject_in(lesson, slot)->traits,
-        .is_busy = lesson->kind != SUBJECT || attempt->passed >= 2 * QUIET_OPENING,
+        .is_busy = SHORT_COURSE ? lesson->kind == SONG :
+                   lesson->kind != SUBJECT || attempt->passed >= 2 * QUIET_OPENING,
         .upper_registers = place.note_plan == FIVE_WITH_NEIGHBORS ||
                            (example == NONE && (place.note_plan == TRIAD_REGISTERS ||
                             place.note_plan == TWO_CALLS || place.note_plan == FIVE_DEGREES)),
@@ -565,14 +845,20 @@ static void write_question(struct Question *question, const struct Attempt *atte
         .asks_second = is_second_part(lesson, slot, attempt->round),
         .beats = lesson->beats,
     };
+    if (lesson->kind == STUDY && slot % 2) arrangement.traits |= lesson->return_traits;
+    if (lesson->kind == SOLO) {
+        arrangement.traits = BARE;
+        arrangement.scale_registers = 1;
+        arrangement.lower_chance = 0;
+    }
     arrangement.bass_floor = roll(OCTAVE); /* Still from the page of the notes. */
-    /* The players stay with the song. Every phrase still gets its own rhythm. */
-    int song = lesson->kind == SONG;
-    uint32_t seed = attempt->seed ^ attempt->variation;
+    /* Keep an ensemble for the attempt while drawing the rhythm separately. */
+    int fixed_band = SHORT_COURSE || lesson->kind == SONG;
+    uint32_t seed = lesson->kind == DUET ? place.seed : attempt->seed ^ attempt->variation;
     uint32_t page = ARRANGEMENT_PAGES + page_of_sound(&place);
-    dice_start(song ? attempt->seed : seed, song ? BAND_PAGE : page);
+    dice_start(fixed_band ? attempt->seed : seed, fixed_band ? BAND_PAGE : page);
     arrangement.band = draw_band();
-    if (song) dice_start(seed, page);
+    if (fixed_band) dice_start(seed, page);
     arrange(question, &arrangement);
     question->parts = rounds_due(attempt);
     question->solo_attack = lesson->kind == SUBJECT && attempt->passed < QUIET_OPENING &&
