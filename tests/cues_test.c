@@ -139,6 +139,43 @@ static void test_pulses(void)
     CHECK(pulses[0].pitch < LOWEST_KEY && pulses[1].pitch < LOWEST_KEY, "the pulses are high");
 }
 
+#if defined(HEARKEY_SHORT_COURSE) && !defined(FM1_OPEN_WEB)
+/* Compare individual strokes. A long quiet tail must not excuse a loud
+ * attack, and the second stroke must not vanish behind the first. */
+static void check_strokes(enum Cue cue, int count, double low, double high)
+{
+    const struct Tone *tones = jingles[cue].tones;
+    double power[MAX_TONES] = {0};
+    cue_start(cue);
+    for (unsigned at = 0; at < FRAMES(650); at += FM1_BLOCK_FRAMES) {
+        int32_t block[FM1_BLOCK_WORDS] = {0};
+        cue_mix(block);
+        for (unsigned i = 0; i < FM1_BLOCK_FRAMES; i++) {
+            double sample = block[2 * i] / (double)FULL_SCALE;
+            for (int j = 0; j < count; j++) {
+                unsigned onset = FRAMES(tones[cue == CORRECT_CUE ? 2 * j : j].start);
+                if (at + i - onset < FRAMES(80)) power[j] += sample * sample;
+            }
+        }
+    }
+    for (int j = 0; j < count; j++) {
+        double db = 10 * log10(power[j] / FRAMES(80));
+        CHECK(db >= low && db <= high, "cue %d stroke %d at %.2f dBFS", cue, j, db);
+    }
+}
+
+static void test_feedback_levels(void)
+{
+    for (int i = 0; i < 2 * OCTAVE; i++) {
+        cue_set_key(key_on(C + i % OCTAVE, i / OCTAVE));
+        check_strokes(CORRECT_CUE, 2, -25, -19);
+        check_strokes(COMPLETE_CUE, 3, -21, -16);
+    }
+    check_strokes(WRONG_CUE, 2, -17, -15);
+    check_strokes(FAILED_CUE, 3, -23, -18);
+}
+#endif
+
 /* A4 swings 440 times a second. */
 static void test_pitch(void)
 {
@@ -206,6 +243,9 @@ int main(void)
     test_chime();
     test_endings();
     test_pulses();
+#if defined(HEARKEY_SHORT_COURSE) && !defined(FM1_OPEN_WEB)
+    test_feedback_levels();
+#endif
     test_pitch();
     test_buzzer();
     test_replacement();

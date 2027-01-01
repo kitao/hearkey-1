@@ -50,8 +50,8 @@ enum Color {
 #define PLUS_MINUS "\16"
 
 /* The panel's legends are single pictures with a spoken name. */
-enum Legend { NO_LEGEND, KEY_SEL, KEY_PLAY, KEY_SELECT, KEY_HOME, KEY_KNOB_1, GESTURE_HOLD, GESTURE_TAP, UNSAVED };
-enum { LEGEND_WIDTH = 4 * CELL_WIDTH, GESTURE_WIDTH = 3 * CELL_WIDTH, WARNING_WIDTH = 5 * CELL_WIDTH };
+enum Legend { NO_LEGEND, KEY_SEL, KEY_PLAY, KEY_SELECT, KEY_HOME, KEY_KNOB_1, GESTURE_HOLD, GESTURE_TAP };
+enum { LEGEND_WIDTH = 4 * CELL_WIDTH, GESTURE_WIDTH = 3 * CELL_WIDTH };
 
 /* A label without text is a rule. */
 struct Label {

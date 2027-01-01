@@ -31,12 +31,60 @@ static void shape_attack(uint8_t patch[156])
     }
 }
 
+#if defined(HEARKEY_SHORT_COURSE) && !defined(FM1_OPEN_WEB)
+/* The factory stores operators 6 to 1 in that order. Shape only the
+ * carriers of the selected presets. Leave their modulators, frequencies
+ * and release stages alone. Nothing is written back to the factory bank. */
+static void balance_carriers(uint8_t patch[156], int program)
+{
+    enum { STRIDE = 21, ATTACK = 0, DECAY = 1, FADE = 2, SECOND_LEVEL = 5,
+           SENSITIVITY = 15, OUTPUT = 16 };
+    uint8_t *op1 = patch + 5 * STRIDE, *op3 = patch + 3 * STRIDE;
+    uint8_t *op4 = patch + 2 * STRIDE, *op5 = patch + STRIDE;
+    switch (program) {
+    case 12: /* Piano 4 */
+        op1[ATTACK] = op3[ATTACK] = op5[ATTACK] = 64;
+        break;
+    case 24: /* Piano 7 disappears too quickly after the strike. */
+        op1[ATTACK] = op3[ATTACK] = op5[ATTACK] = 60;
+        op1[DECAY] = 22;
+        op1[SECOND_LEVEL] = 97;
+        break;
+    case 73: /* Woodwind 3 */
+        op3[ATTACK] = op5[ATTACK] = 85;
+        break;
+    case 85: /* Woodwind 6 needs a stronger onset, not a louder sustain. */
+        op1[ATTACK] = op3[ATTACK] = 85;
+        op1[OUTPUT] = 98;
+        op3[OUTPUT] = 93;
+        op1[DECAY] = op3[DECAY] = 37;
+        op1[SECOND_LEVEL] = op3[SECOND_LEVEL] = 95;
+        break;
+    /* Bass channels are already at 127. At the fixed note velocity the
+     * sensitivity controls carrier level without changing articulation. */
+    case 47: /* Synth bass 4 */
+        op1[SENSITIVITY] = 0;
+        break;
+    case 51: /* Synth bass 5 */
+        op3[ATTACK] = op5[ATTACK] = 60;
+        op3[FADE] = op5[FADE] = 18;
+        break;
+    case 62: /* Bass 8 */
+        op1[SENSITIVITY] = op4[SENSITIVITY] = 1;
+        break;
+    }
+}
+#endif
+
 static void set_program(int track, int program)
 {
     uint8_t patch[156];
     if (current_programs[track] == program) return;
     groove_fm_factory(patch, program);
     shape_attack(patch);
+#if defined(HEARKEY_SHORT_COURSE) && !defined(FM1_OPEN_WEB)
+    balance_carriers(patch, program);
+#endif
     if (!groove_fm_import(track, patch)) current_programs[track] = program;
 }
 

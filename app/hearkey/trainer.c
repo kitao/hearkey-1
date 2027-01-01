@@ -79,7 +79,7 @@ void browse(struct Trainer *trainer, uint32_t now)
     if (trainer->mode != BROWSING) trainer->paused_miss = trainer->mode == EXPLAINING;
     player_stop();
     if (!trainer->buzzing) cue_start(NO_CUE);
-    progress_save(&trainer->progress);
+    if (trainer->mode != BROWSING) progress_pause(&trainer->progress);
     trainer->last_key_heard = (struct Key){0};
     trainer->is_in_flow = 0;
     trainer->mode = BROWSING;

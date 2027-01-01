@@ -123,7 +123,6 @@ int label_width(const struct Label *label)
 #ifdef HEARKEY_SHORT_COURSE
     if (!label->text[0]) return FM1_SCREEN_WIDTH - MARGIN - label->x;
     if (label->legend == GESTURE_HOLD || label->legend == GESTURE_TAP) return GESTURE_WIDTH;
-    if (label->legend == UNSAVED) return WARNING_WIDTH;
     if (label->legend) return LEGEND_WIDTH;
 #endif
     return canvas_width(label->text) * label->scale;
@@ -157,7 +156,7 @@ int canvas_control(int x, int y, enum Color color, enum Legend legend)
     static const char *const names[] = {
         [KEY_SEL] = "SEL", [KEY_PLAY] = "PLAY", [KEY_SELECT] = "SELECT",
         [KEY_HOME] = "HOME", [KEY_KNOB_1] = "KNOB 1",
-        [GESTURE_HOLD] = "Hold:", [GESTURE_TAP] = "Tap:", [UNSAVED] = "Unsaved"
+        [GESTURE_HOLD] = "Hold:", [GESTURE_TAP] = "Tap:"
     };
 #ifdef HEARKEY_SHORT_COURSE
     struct Label *label = add_label(x, y, color);
@@ -177,7 +176,7 @@ void canvas_rule(int y)
 #ifdef HEARKEY_SHORT_COURSE
 /* The short course has a character display. A location only contains
  * a code and two color attributes. The label list is its spoken transcript. */
-enum { GLYPH_WIDTH = CELL_WIDTH / DOT_SIZE, LEGEND_CELLS = WARNING_WIDTH / CELL_WIDTH };
+enum { GLYPH_WIDTH = CELL_WIDTH / DOT_SIZE, LEGEND_CELLS = LEGEND_WIDTH / CELL_WIDTH };
 _Static_assert(COLUMNS * CELL_WIDTH == FM1_SCREEN_WIDTH && ROWS * CELL_HEIGHT == FM1_SCREEN_HEIGHT &&
                CELL_HEIGHT == BAND_HEIGHT, "character geometry must cover the panel");
 struct Cell {
@@ -194,16 +193,14 @@ static int is_button(int legend)
  * saved by the numeral 1. Each four-letter name spans fifteen dots. */
 static const uint8_t knob[] = {0x1c,0x3e,0x7f,0x77,0x7b,0x3c,0x1c,0,0};
 enum { BAR = 128, LEGENDS, LARGE = 256, BANK = 128 };
-static const uint8_t legends[][WARNING_WIDTH / DOT_SIZE] = {
+static const uint8_t legends[][LEGEND_WIDTH / DOT_SIZE] = {
     [KEY_SEL]    = { [6] = 0x17,0x15,0x1d,0, 0x1f,0x15,0x11,0, 0x1f,0x10,0x10 },
     [KEY_PLAY]   = { [4] = 0x1f,0x05,0x02,0, 0x1f,0x10,0x10,0, 0x1e,0x05,0x1e,0, 0x03,0x1c,0x03 },
     [KEY_HOME]   = { [4] = 0x1f,0x04,0x1f,0, 0x0e,0x11,0x0e,0, 0x1f,0x02,0x1f,0, 0x1f,0x15,0x11 },
     [KEY_SELECT] = { 0x17,0x15,0x1d,0, 0x1f,0x15,0x11,0, 0x1f,0x10,0x10,0, 0x1f,0x15,0x11 }, /* SELE */
     [KEY_KNOB_1] = { 0x1f,0x04,0x1b,0, 0x1f,0x02,0x04,0x1f,0, 0x0e,0x11,0x0e,0, 0x02,0x1f }, /* KNO1 */
     [GESTURE_HOLD] = { [1] = 0x1f,0x04,0x1f,0, 0x0e,0x11,0x0e,0, 0x1f,0x10,0x10,0, 0x1f,0x11,0x0e },
-    [GESTURE_TAP]  = { [3] = 0x01,0x1f,0x01,0, 0x1e,0x05,0x1e,0, 0x1f,0x05,0x02 },
-    [UNSAVED] = { [1] = 0x0f,0x10,0x0f,0, 0x1f,0x02,0x04,0x1f,0, 0x17,0x15,0x1d,0,
-                  0x1e,0x05,0x1e,0, 0x07,0x18,0x07,0, 0x1f,0x15,0x11,0, 0x1f,0x11,0x0e }
+    [GESTURE_TAP]  = { [3] = 0x01,0x1f,0x01,0, 0x1e,0x05,0x1e,0, 0x1f,0x05,0x02 }
 };
 
 /* Font data is column-major. Bit zero is the top dot. The four banks at

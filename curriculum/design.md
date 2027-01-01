@@ -1,6 +1,6 @@
 # HearKey-1 design
 
-For version 0.9.0, see the [184 lessons](shorter-course.md) and [playing guide](guide.md). The notes below describe the earlier 465-lesson course used for regression tests.
+For version 0.9.1, see the [184 lessons](shorter-course.md) and [playing guide](guide.md). The notes below describe the earlier 465-lesson course used for regression tests.
 
 ## Purpose
 

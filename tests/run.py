@@ -59,7 +59,7 @@ def requested():
         panel = ["short_course", "short_boundaries", "short_onset", "short_journey"]
         supported = panel if scanner else [
             *panel, "workload", "listening", "short_metrics", "short_order", "short_contrasts",
-            "short_fallback", "short_outcomes", "short_slip", "opening_compare", "cues", "upgrade"
+            "short_fallback", "short_outcomes", "short_slip", "opening_compare", "cues", "output", "sound", "upgrade"
         ]
         names = args or supported
         if set(names) - set(supported):

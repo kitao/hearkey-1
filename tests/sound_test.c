@@ -26,8 +26,38 @@ static void check_attack(int algorithm, int rate, int level, int output, int cha
           "algorithm %d, rate %d, peak %d, output %d", algorithm, rate, level, output);
 }
 
+#ifdef HEARKEY_SHORT_COURSE
+/* Only the carrier envelopes and gains of the calibrated voices may
+ * change. In particular the keyboard and guide use the original piano. */
+static void check_carriers(void)
+{
+    static const unsigned carriers[128] = {
+        [12] = 0x2a, [24] = 0x2a, [47] = 0x20, [51] = 0x0a,
+        [62] = 0x24, [73] = 0x0a, [85] = 0x28,
+    };
+    for (int program = 0; program < 128; program++) {
+        uint8_t patch[156];
+        memset(patch, 50, sizeof patch);
+        balance_carriers(patch, program);
+        unsigned changed = 0;
+        for (int i = 0; i < 156; i++) {
+            if (patch[i] == 50) continue;
+            int field = i % 21;
+            CHECK(i < 126 && (field <= 2 || field == 5 || field == 15 || field == 16),
+                  "voice %d changed field %d", program, i);
+            CHECK(patch[i] <= (field == 15 ? 7 : 99), "invalid parameter in voice %d", program);
+            changed |= 1U << (i / 21);
+        }
+        CHECK(changed == carriers[program], "unexpected operators on voice %d", program);
+    }
+}
+#endif
+
 int main(void)
 {
+#ifdef HEARKEY_SHORT_COURSE
+    check_carriers();
+#endif
     for (int i = 1; i <= 32; i++) {
         check_attack(i, 56, 94, 99, i == 5 || i == 6);
         check_attack(i, 69, 90, 95, i == 5 || i == 6);

@@ -15,10 +15,18 @@ enum {
     FULL = 256,
 #ifdef HEARKEY_SHORT_COURSE
     BELL_START = 38,
+#ifdef FM1_OPEN_WEB
     BELL_LEVEL = 626,
     CALL_LEVEL = 738,
     CHORD_LEVEL = 608,
     FALL_LEVEL = 1016,
+#else
+    /* Balance the brief attacks as well as the tails on the FM-1. */
+    BELL_LEVEL = 320,
+    CALL_LEVEL = 330,
+    CHORD_LEVEL = 272,
+    FALL_LEVEL = 454,
+#endif
     QUIET = 228, /* A new strike can lower a verdict by at most 1 dB. */
 #else
     BELL_START = 12,
@@ -27,6 +35,14 @@ enum {
     CHORD_LEVEL = 616,
     FALL_LEVEL = 1000,
     QUIET = 88,
+#endif
+#if defined(HEARKEY_SHORT_COURSE) && !defined(FM1_OPEN_WEB)
+    /* The piano is louder under the first stroke than under the second. */
+    SECOND_LEVEL = 288,
+    METAL_DIVISOR = 4,
+#else
+    SECOND_LEVEL = BELL_LEVEL,
+    METAL_DIVISOR = 2,
 #endif
     SECOND_BELL = BELL_START + 116,
     QUIET_TIME = FRAMES(60),
@@ -66,9 +82,9 @@ static const struct Jingle jingles[CUES] FM1_AUDIO_DATA = {
     /* A bright stroke and a rounder one below it. */
     [CORRECT_CUE] = {1, {
         {BELL_START, 92, BELL_LEVEL, THIRD, 0, BELL},
-        {BELL_START, 35, BELL_LEVEL / 2, THIRD, METAL, PURE},
-        {SECOND_BELL, 116, BELL_LEVEL, TONIC, 0, BELL},
-        {SECOND_BELL, 35, BELL_LEVEL / 2, TONIC, METAL, PURE}
+        {BELL_START, 35, BELL_LEVEL / METAL_DIVISOR, THIRD, METAL, PURE},
+        {SECOND_BELL, 116, SECOND_LEVEL, TONIC, 0, BELL},
+        {SECOND_BELL, 35, SECOND_LEVEL / METAL_DIVISOR, TONIC, METAL, PURE}
     }},
     /* Two low pulses, after the wrong note has been heard. */
     [WRONG_CUE] = {0, {
@@ -155,12 +171,16 @@ INTERRUPT int32_t color(uint32_t phase, enum Timbre timbre)
     return sum >> 6;
 }
 
-INTERRUPT int32_t envelope(int is_held, unsigned age, unsigned length)
+INTERRUPT int32_t envelope(const struct Tone *tone, unsigned age, unsigned length)
 {
     int32_t rise = age < ATTACK ? age * FULL / ATTACK : FULL;
     int32_t rest = length - age;
-    if (is_held) return rest < RELEASE ? rest * FULL / RELEASE : rise;
+    if (tone->is_held) return rest < RELEASE ? rest * FULL / RELEASE : rise;
     int32_t ring = rest * FULL / (int32_t)length;
+#if defined(HEARKEY_SHORT_COURSE) && !defined(FM1_OPEN_WEB)
+    /* Keep the body audible without bringing back the sharp attack. */
+    if (tone->timbre == BELL) return rise * ring >> 8;
+#endif
     return rise * ring * ring >> 16;
 }
 
@@ -172,7 +192,7 @@ INTERRUPT int32_t mix_tones(void)
         unsigned age = position - strokes[i].start, length = strokes[i].length;
         if (age >= length) continue;
         int32_t sample = color(age * strokes[i].phase_step, tone->timbre);
-        sum += (sample * envelope(tone->is_held, age, length) >> 8) * tone->loudness;
+        sum += (sample * envelope(tone, age, length) >> 8) * tone->loudness;
     }
     return sum;
 }

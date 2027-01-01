@@ -1,6 +1,6 @@
 # The 465 lessons of HearKey-1 0.8
 
-For version 0.9.0 see [the 184 lessons](shorter-course.md). The earlier table below identifies the source material for each task.
+For version 0.9.1 see [the 184 lessons](shorter-course.md). The earlier table below identifies the source material for each task.
 
 The table holds the 465 lessons in their order: title, what is played, keys, material, what is new, why. The rules below hold for all of them. The notes by title say what a lesson must contain so that nobody passes it without the ability.
 

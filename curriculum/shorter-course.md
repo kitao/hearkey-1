@@ -1,6 +1,6 @@
 # The 184 lessons of HearKey-1
 
-Version 0.9.0 uses the same sequence on the FM-1 and in the manufacturer's Web Workbench. The [playing guide](guide.md) explains the controls. The tables describe the listening task for each lesson.
+Version 0.9.1 uses the same sequence on the FM-1 and in the manufacturer's Web Workbench. The [playing guide](guide.md) explains the controls. The tables describe the listening task for each lesson.
 
 ## From PLAY to the next try
 

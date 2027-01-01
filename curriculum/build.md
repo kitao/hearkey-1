@@ -12,7 +12,7 @@ python3 tools/build_web.py
 
 This writes `build/hearkey-1.html`, the manufacturer's Workbench with the firmware and its sounds in it. It works without a network. Open it in a browser and press **PLAY**. The browser remembers your progress for each address, so always open the file from the same place.
 
-## Version 0.9.0
+## Version 0.9.1
 
 The [184 lessons](shorter-course.md) are the default for the Web page, site and installer. The 465-lesson regression build and checkpoint trial have separate storage keys. An unqualified `python3 tests/run.py` or `python3 tests/run.py --scanner` runs both the current and legacy courses. Select one explicitly during development.
 

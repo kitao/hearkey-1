@@ -17,10 +17,14 @@ _Static_assert(sizeof(struct Progress) == offsetof(struct Progress, bookmark) + 
                "the record has no trailing padding");
 _Static_assert(sizeof(struct Progress) <= STORAGE_RECORD_BYTES, "progress must fit in one slot");
 
-/* What could not be written waits for the next change, or a bad sector would be erased over and
- * over. */
+/* Never retry in the display loop. Save changes during play and retry
+ * a failed write once when leaving the lesson. */
 static struct Progress last_tried;
 static int write_failed;
+#ifdef HEARKEY_SHORT_COURSE
+static int incomplete_read;
+static struct Progress initial_record;
+#endif
 static uint32_t session_seed;
 
 #ifdef FM1_OPEN_WEB
@@ -80,7 +84,10 @@ int progress_load(struct Progress *progress)
     enum { FIRST_SEED = 0x2f6b };
     *progress = (struct Progress){0};
     int status = storage_load(progress, sizeof *progress);
-#ifndef HEARKEY_SHORT_COURSE
+#ifdef HEARKEY_SHORT_COURSE
+    incomplete_read = status == STORAGE_INCOMPLETE;
+    if (incomplete_read) initial_record = *progress;
+#else
     if (status == STORAGE_EMPTY) status = load_previous(progress);
 #endif
     /* An incomplete read can still return a usable record. */
@@ -94,11 +101,34 @@ int progress_load(struct Progress *progress)
     return found;
 }
 
-void progress_save(const struct Progress *progress)
+static void save(const struct Progress *progress, int retry)
 {
-    if (!memcmp(progress, &last_tried, sizeof last_tried)) return;
+#ifdef HEARKEY_SHORT_COURSE
+    if (incomplete_read) return;
+#endif
+    if (!retry && !memcmp(progress, &last_tried, sizeof last_tried)) return;
     last_tried = *progress;
     write_failed = storage_save(progress, sizeof *progress) != 0;
+}
+
+void progress_save(const struct Progress *progress)
+{
+    save(progress, 0);
+}
+
+/* Retry only at the boundary between practice and browsing. A better
+ * read can reveal a later attempt we must never replace with this one. */
+void progress_pause(const struct Progress *progress)
+{
+#ifdef HEARKEY_SHORT_COURSE
+    if (incomplete_read) {
+        struct Progress latest = {0};
+        if (storage_load(&latest, sizeof latest) == STORAGE_INCOMPLETE ||
+            memcmp(&latest, &initial_record, sizeof latest)) return;
+        incomplete_read = 0;
+    }
+#endif
+    save(progress, SHORT_COURSE && write_failed);
 }
 
 int progress_is_unsaved(void)

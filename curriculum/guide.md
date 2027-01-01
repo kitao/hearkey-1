@@ -49,7 +49,7 @@ A dim button is unavailable. Most lessons let you replay a question as often as 
 
 Longer lessons have a checkpoint after six correct answers. You keep your remaining hearts as you cross it. If you run out in the second half, **Retry last 6** gives you three hearts and keeps the first six answers.
 
-**Unsaved** means the latest progress is in memory only. If it appears on startup, try restarting before practising. If it appears during play, the next change tries to save again. Turning off the instrument while the warning remains loses changes since the last successful save. HearKey-1 leaves existing FM-1 projects alone.
+If **Progress not saved** appears, you can keep practising. HearKey-1 retries automatically. Turning off the FM-1 loses any progress since the last successful save.
 
 ## What to play
 

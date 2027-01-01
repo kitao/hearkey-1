@@ -16,12 +16,12 @@ struct Signals {
 
 static struct Signals signals;
 static struct Trainer shown;
-static int complete;
+static int complete, notice_seen;
 
 void view_init(void)
 {
     canvas_init();
-    complete = 0;
+    complete = notice_seen = 0;
 }
 
 static struct Signals read_signals(const struct Trainer *trainer)
@@ -194,10 +194,7 @@ static void draw_footer(const struct Trainer *trainer)
     if (!list) {
         if (!SHORT_COURSE) draw_action(LEFT_EDGE, SELECT_ROW, KEY_SELECT, CELL_WIDTH, "Lesson");
         draw_action(LEFT_EDGE, FOOTER_ROW, KEY_HOME, CELL_WIDTH, SHORT_COURSE ? "Lessons" : "Menu");
-        if (signals.unsaved) {
-            if (SHORT_COURSE) canvas_control(RIGHT_EDGE - WARNING_WIDTH, FOOTER_ROW, CAUTION, UNSAVED);
-            else draw_right(FOOTER_ROW, CAUTION, "Unsaved");
-        }
+        if (!SHORT_COURSE && signals.unsaved) draw_right(FOOTER_ROW, CAUTION, "Unsaved");
     } else if (SHORT_COURSE) {
         draw_step(FOOTER_ROW, KEY_KNOB_1);
     } else {
@@ -287,15 +284,17 @@ static void draw_list(const struct Trainer *trainer)
 {
     enum { HEADING_RULE = SHORT_COURSE ? 2 * CELL_HEIGHT : 31, FIRST_ENTRY = SHORT_COURSE ? 3 * CELL_HEIGHT : 37,
            ENTRY_HEIGHT = SHORT_COURSE ? 2 * CELL_HEIGHT : 37 };
-    int unsaved = signals.unsaved;
+    int notice = SHORT_COURSE && signals.unsaved;
+    int unsaved = !SHORT_COURSE && signals.unsaved;
     /* After the buzzer, the cost belongs only beside the lesson we can resume. */
     int show_miss = trainer->paused_miss && (trainer->play_locked || can_resume(trainer));
     int entries = unsaved || show_miss ? 2 : 3;
     int first = clamp(position_of(trainer->cursor) - (entries - 1) / 2, 0, COURSE_SIZE - entries);
-    if (unsaved) draw_left(TITLE_ROW, CAUTION, "Unsaved");
+    if (notice) draw_left(TITLE_ROW, MUTED, "Progress not saved");
+    else if (unsaved) draw_left(TITLE_ROW, CAUTION, "Unsaved");
     else draw_left(TITLE_ROW, SHORT_COURSE ? MUTED : INK, is_paused(trainer) ? "Paused" : "HEARKEY-1");
     const struct Attempt *last = &trainer->progress.attempt;
-    if (trainer->has_lesson) {
+    if (!notice && trainer->has_lesson) {
         char label[MAX_COLUMNS + 1] = "Last ";
         append_number(label, last->lesson);
         draw_right(TITLE_ROW, SHORT_COURSE ? FAINT : MUTED, label);
@@ -968,6 +967,15 @@ static void draw_study(const struct Trainer *trainer)
 void view_draw(const struct Trainer *trainer)
 {
     struct Signals now = read_signals(trainer);
+    if (SHORT_COURSE) {
+        /* Show a failure once, when back in the list. Navigation needs
+         * the ordinary heading again, even if storage is still busy. */
+        if (!now.unsaved) notice_seen = 0;
+        else if (complete && signals.unsaved &&
+                 (trainer->mode != BROWSING || trainer->cursor != shown.cursor))
+            notice_seen = 1;
+        now.unsaved = now.unsaved && !notice_seen && trainer->mode == BROWSING;
+    }
     if (complete && !memcmp(&signals, &now, sizeof now) &&
         !memcmp(&shown, trainer, sizeof shown)) return;
     signals = now;

@@ -7,12 +7,20 @@
 
 const struct Instrument PIANO = {0, 100, 0};
 
-/* Match both the first 80 ms and the first 220 ms to the keyboard piano.
- * Those that are clear in a chord come first. */
+/* The first seven programs also play chords. Keep the same draw order
+ * across builds. Both levels precede the arranger's foreground/backing mix. */
+#if defined(HEARKEY_SHORT_COURSE) && !defined(FM1_OPEN_WEB)
+#define VOICE(program, original, panel) {program, panel, 0}
+#else
+#define VOICE(program, original, panel) {program, original, 0}
+#endif
 static const struct Instrument sounds[] = {
-    {0, 100, 0}, {8, 77, 0},   {12, 75, 0}, {16, 103, 0}, {21, 52, 0},  {24, 86, 0}, {32, 93, 0},
-    {6, 46, 0},  {28, 107, 0}, {67, 110, 0}, {73, 127, 0}, {80, 68, 0}, {85, 94, 0},
+    PIANO,             VOICE(8, 77, 75),    VOICE(12, 75, 68),   VOICE(16, 103, 103),
+    VOICE(21, 52, 51), VOICE(24, 86, 82),   VOICE(32, 93, 98),
+    VOICE(6, 46, 49),  VOICE(28, 107, 106), VOICE(67, 110, 111), VOICE(73, 127, 123),
+    VOICE(80, 68, 72), VOICE(85, 94, 94),
 };
+#undef VOICE
 enum { SOUNDS = COUNT(sounds), CHORD_SOUNDS = 7 };
 
 static const struct Instrument basses[] = {PIANO, {47, 127, 2}, {51, 127, 1}, {62, 127, 1}};

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1 (2027-01-02)
+
+- The FM-1 volume knob gives finer control at low levels. Instrument sounds, the correct-answer chime and lesson endings are better balanced.
+- If a save fails, HearKey-1 retries when you return to the lesson list. The notice appears only in the list, so you can keep playing.
+
 ## 0.9.0 (2027-01-02)
 
 - The new [184-lesson course](curriculum/shorter-course.md) starts with single notes and pairs and ends with unfamiliar jazz and J-pop phrases.

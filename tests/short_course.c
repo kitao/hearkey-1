@@ -453,17 +453,15 @@ static void storage_warning(void)
     press_button(PLAY);
     for (int i = 0; i < HEARTS; i++) {
         await("Replay");
-        const struct Label *warning = find_label("Unsaved"), *action = find_label("Lessons");
-        CHECK(warning && action && warning->y == action->y &&
-              warning->x >= action->x + label_width(action) + CELL_WIDTH &&
-              warning->x + label_width(warning) == SCREEN_SIZE - CELL_WIDTH,
-              "the storage warning obscures HOME");
+        CHECK(progress_is_unsaved() && find_label("Lessons") &&
+              !find_label("Unsaved") && !find_label("Progress not saved"),
+              "a failed save changed the lesson controls");
         check_screen();
         play_key(62); /* D is outside C E G. No save exists to read back. */
         check_screen();
         if (!i) {
             press_button(HOME);
-            CHECK(find_label("Lost on power-off") && find_label("Wrong note") && hearts() == 2,
+            CHECK(find_label("Progress not saved") && find_label("Wrong note") && hearts() == 2,
                   "warning hides the correction");
             check_screen();
             board_run(1000);
@@ -471,21 +469,52 @@ static void storage_warning(void)
         }
     }
     await("Try again");
-    CHECK(find_label("Unsaved") && !board.flash_erases && !board.flash_writes,
+    CHECK(progress_is_unsaved() && !board.flash_erases && !board.flash_writes,
           "occupied sectors must be protected");
     check_screen();
-    /* Occupied sectors remain protected until reboot. A transient write
-     * error on a free sector can recover during the same session. */
+    /* Compare the whole panel below the heading with an ordinary pause. */
     board_start(1);
+    turn_knob(SELECT, 1);
+    press_button(PLAY);
+    await("Replay");
+    press_button(HOME);
+    static uint16_t paused[SCREEN_SIZE * SCREEN_SIZE];
+    memcpy(paused, board.pixels, sizeof paused);
+    board_start(1);
+    turn_knob(SELECT, 1);
     board.bytes_until_power_fails = 0;
     press_button(PLAY);
     await("Replay");
-    CHECK(find_label("Unsaved"), "missing temporary warning");
-    board.bytes_until_power_fails = -1;
-    play_key(62);
-    await("Wrong note");
+    press_button(HOME);
+    const struct Label *notice = find_label("Progress not saved");
+    CHECK(notice && notice->x == CELL_WIDTH && notice->y == CELL_HEIGHT && notice->color == MUTED &&
+          !find_label("Last ") && find_label("Resume") && find_label("Restart"),
+          "a save error competed with navigation");
+    int start = 2 * CELL_HEIGHT * SCREEN_SIZE;
+    CHECK(!memcmp(paused + start, board.pixels + start, sizeof paused - start * sizeof *paused),
+          "the warning displaced the divider, lessons or controls");
+    check_screen();
+    int tries = board.flash_tries;
+    turn_knob(SELECT, 1);
+    CHECK(progress_is_unsaved() && !find_label("Progress not saved") && find_label("Last 2") &&
+          find_label("Back to 2") && board.flash_tries == tries, "browsing after a failure");
+    turn_knob(SELECT, -1);
+    press_button(PLAY);
     await("Replay");
-    CHECK(!find_label("Unsaved") && board.flash_writes, "warning remained after recovery");
+    board.bytes_until_power_fails = -1;
+    press_button(HOME);
+    CHECK(!progress_is_unsaved() && find_label("Paused") && board.flash_writes,
+          "no recovery on returning to the lesson list");
+    board.bytes_until_power_fails = 0;
+    press_button(PLAY);
+    await("Replay");
+    play_key(62);
+    press_button(HOME);
+    CHECK(find_label("Progress not saved") && find_label("Wrong note") && hearts() == 2,
+          "new failure after recovery went unreported");
+    check_screen();
+    board_start(0);
+    CHECK(find_label("Last 2") && find_label("Resume"), "pause lost on restart");
     check_screen();
 }
 

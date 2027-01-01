@@ -283,15 +283,6 @@ static void check_label(const struct Label *label, int right)
         const uint16_t *key = board.pixels + label->y * SCREEN_SIZE + label->x;
         int dial = label->legend == KEY_SELECT || label->legend == KEY_KNOB_1;
         int gesture = label->legend == GESTURE_HOLD || label->legend == GESTURE_TAP;
-        if (label->legend == UNSAVED) {
-            CHECK(right - label->x == 60 && label->color == CAUTION, "warning outside five cells");
-            unsigned occupied = 0;
-            for (int y = 0; y < 16; y += 2)
-                for (int x = 0; x < 60; x += 2)
-                    if (key[y * SCREEN_SIZE + x] == CAUTION) occupied |= 1U << (x / 2);
-            CHECK(occupied == 0x1dddddee, "missing warning glyphs, got %x", occupied);
-            return;
-        }
         int button = !dial && !gesture;
         CHECK(right - label->x == (gesture ? 36 : 48), "%s: wrong width of %s", heading(), label->text);
         int offset = dial ? 9 : label->legend == KEY_SEL ? 6 : 4;

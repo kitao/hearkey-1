@@ -21,6 +21,7 @@ int progress_load(struct Progress *progress);
 
 /* Write only when the record has changed. */
 void progress_save(const struct Progress *progress);
+void progress_pause(const struct Progress *progress);
 
 /* A failed write leaves the current progress in working memory only. */
 int progress_is_unsaved(void);

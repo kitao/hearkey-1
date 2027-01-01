@@ -74,5 +74,26 @@ int main(void)
           "partial read permitted a write");
     board.read_failures = 0;
     rollback();
+    /* A transient read fault at boot should not disable saving until reboot.
+     * But the missing slot may have contained newer progress. */
+    for (int hidden = 0; hidden <= 1; hidden++) {
+        prepare(0);
+        struct Progress first = fresh(4), next = fresh(5), loaded;
+        if (hidden) CHECK(!storage_save(&first, sizeof first), "initial record");
+        board.unreadable_byte = FIRST * FM1_FLASH_SECTOR_BYTES;
+        board.read_failures = -1;
+        int writes = board.flash_tries;
+        progress_load(&loaded);
+        progress_save(&next);
+        progress_pause(&next);
+        CHECK(progress_is_unsaved() && board.flash_tries == writes, "wrote after partial scan");
+        board.read_failures = 0;
+        progress_pause(&next);
+        progress_save(&next);
+        CHECK(progress_is_unsaved() == hidden && board.flash_tries == writes + !hidden,
+              "wrong recovery decision after rescan");
+        CHECK(storage_load(&loaded, sizeof loaded) == STORAGE_OK &&
+              !memcmp(&loaded, hidden ? &first : &next, sizeof loaded), "wrong record on reboot");
+    }
     return report("upgrade and rollback");
 }
